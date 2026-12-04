@@ -140,6 +140,7 @@ body.building .dock{display:none}
 .opt[aria-pressed="true"]{border-color:var(--lock);color:var(--lock);background:rgba(255,255,255,.05)}
 .opt i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.3)}
 .opt.x{padding:7px 10px;color:var(--muted)}
+.pgrp{flex-basis:100%;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 .sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.2);padding:0}
 .sw[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px}
 .grp{font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:6px 0 -8px;padding-top:12px;border-top:1px solid var(--line)}
@@ -273,16 +274,18 @@ if (!window.THREE) { tell('The 3D drawing library did not load. Check the intern
 
 /* ---------- what can be changed: every setting is a small whole number, so a whole companion fits in a short code ---------- */
 const STEPS = 34;
-const SHELL = [['Ceramic', '#ece6dc'], ['Snow', '#f7f8fa'], ['Graphite', '#3a4150'], ['Midnight', '#1f2a44'], ['Sand', '#d9c2a0'], ['Coral', '#f0826c'], ['Sunflower', '#f2c14e'], ['Mint', '#9fdcc0'], ['Sky', '#8fc4f0'], ['Lilac', '#b9a8ee'], ['Rose', '#f2a7c0'], ['Olive', '#7d8c5a']];
-const TRIM = [['Slate', '#2a3348'], ['Black', '#15171c'], ['Steel', '#7b8698'], ['Copper', '#b06a44'], ['Gold', '#c9a24a'], ['White', '#e9edf2'], ['Teal', '#1f6f73'], ['Berry', '#8c2f5a']];
-const GLOW = [['Sky', '#79d2ff'], ['Amber', '#ffb648'], ['Violet', '#b7a2ff'], ['Mint', '#6ff0c0'], ['Pink', '#ff8fc0'], ['Lime', '#c6f25a'], ['White', '#f2f6ff'], ['Red', '#ff6b5e'], ['Aqua', '#4fe3e8'], ['Gold', '#ffd84d']];
+const SHELL = [['Ceramic', '#ece6dc'], ['Snow', '#f7f8fa'], ['Graphite', '#3a4150'], ['Midnight', '#1f2a44'], ['Sand', '#d9c2a0'], ['Coral', '#f0826c'], ['Sunflower', '#f2c14e'], ['Mint', '#9fdcc0'], ['Sky', '#8fc4f0'], ['Lilac', '#b9a8ee'], ['Rose', '#f2a7c0'], ['Olive', '#7d8c5a'], ['Ranger', '#5b6346'], ['Coyote', '#a08561'], ['Gunmetal', '#4a5058'], ['Obsidian', '#1d2026'], ['Pearl', '#f3f0ea']];
+const TRIM = [['Slate', '#2a3348'], ['Black', '#15171c'], ['Steel', '#7b8698'], ['Copper', '#b06a44'], ['Gold', '#c9a24a'], ['White', '#e9edf2'], ['Teal', '#1f6f73'], ['Berry', '#8c2f5a'], ['Olive drab', '#3b4030'], ['Safety orange', '#e0661b']];
+const GLOW = [['Sky', '#79d2ff'], ['Amber', '#ffb648'], ['Violet', '#b7a2ff'], ['Mint', '#6ff0c0'], ['Pink', '#ff8fc0'], ['Lime', '#c6f25a'], ['White', '#f2f6ff'], ['Red', '#ff6b5e'], ['Aqua', '#4fe3e8'], ['Gold', '#ffd84d'], ['Night vision', '#7dff6a'], ['Ice', '#b8ecff']];
 const TINT = [['Navy', ['#0a101d', '#152038']], ['Black', ['#050608', '#12141a']], ['Plum', ['#160a1e', '#2a1638']], ['Forest', ['#06140f', '#11281f']], ['Cocoa', ['#170d08', '#2c1b12']]];
 const sl = (key, tab, label, a, b, def, more) => Object.assign({ type: 'slider', key, tab, label, ends: [a, b], def }, more);
 const ch = (key, tab, label, opts, def, more) => Object.assign({ type: 'choice', key, tab, label, opts, def }, more);
 const co = (key, tab, label, opts, def, more) => Object.assign({ type: 'color', key, tab, label, opts, def }, more);
 const hd = (tab, label) => ({ type: 'head', tab, label });
 const SCHEMA = [   // order here is only the order on screen; CODE below fixes the order inside a share code
+  ch('style', 'body', 'Style', ['Classic', 'Tactical', 'Sentinel', 'Sleek', 'Hover'], 'Classic'),
   co('shell', 'body', 'Shell colour', SHELL, 'Ceramic'),
+  ch('pattern', 'body', 'Surface pattern', ['None', 'Camo', 'Panels', 'Hex'], 'None'),
   co('trim', 'body', 'Trim colour', TRIM, 'Slate'),
   sl('finish', 'body', 'Finish', 'Glossy', 'Matte', 0.3),
   sl('headSize', 'body', 'Head size', 'Small', 'Big', 0.5),
@@ -295,7 +298,7 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
   ch('arms', 'body', 'Arms', ['None', 'Small', 'Big'], 'Small'),
   ch('chest', 'body', 'Chest light', ['Round', 'Heart', 'Off'], 'Round'),
 
-  ch('eyeShape', 'face', 'Eye shape', ['Tall', 'Round', 'Wide', 'Square'], 'Tall'),
+  ch('eyeShape', 'face', 'Eye shape', ['Tall', 'Round', 'Wide', 'Square', 'Slit', 'Lens'], 'Tall'),
   sl('eyeSize', 'face', 'Eye size', 'Small', 'Big', 0.5),
   sl('eyeGap', 'face', 'Eye spacing', 'Close', 'Far apart', 0.5),
   ch('pupil', 'face', 'Pupils', ['Dot', 'Sparkle', 'None'], 'Dot'),
@@ -306,6 +309,7 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
   sl('screen', 'face', 'Face screen size', 'Small', 'Big', 0.47),
   sl('screenRound', 'face', 'Face screen corners', 'Boxy', 'Round', 0.72),
   co('tint', 'face', 'Face screen tint', TINT, 'Navy'),
+  ch('faceDeco', 'face', 'Screen overlay', ['None', 'HUD', 'Scanlines'], 'None'),
   co('colSeek', 'face', 'Eye colour while searching', GLOW, 'Sky', { demo: 'search' }),
   co('colLock', 'face', 'Eye colour when focused on someone', GLOW, 'Amber', { demo: 'focus' }),
   co('colLost', 'face', 'Eye colour when it loses you', GLOW, 'Violet', { demo: 'lost' }),
@@ -349,7 +353,7 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
 const CODE = ['shell', 'trim', 'finish', 'headSize', 'headShape', 'neck', 'bodySize', 'bodyShape', 'ears', 'earLen', 'arms', 'chest',
   'eyeShape', 'eyeSize', 'eyeGap', 'pupil', 'pupilSize', 'mouth', 'cheeks', 'lids', 'screen', 'screenRound', 'tint', 'colSeek', 'colLock', 'colLost',
   'energy', 'speed', 'follow', 'tilt', 'blink', 'curiosity', 'patience', 'warmup', 'loyal', 'missing', 'warmth', 'shy', 'space', 'wave', 'voice', 'pitch', 'chatty',
-  'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate', 'mirror', 'catchMood'];   // add new settings at the end only
+  'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate', 'mirror', 'catchMood', 'style', 'pattern', 'faceDeco'];   // add new settings at the end only
 const TABS = [['start', 'Start'], ['body', 'Body'], ['face', 'Face'], ['moves', 'Moves'], ['mind', 'Personality'], ['talk', 'Talk'], ['share', 'Share']];
 const BY = {};
 SCHEMA.forEach(it => { if (it.type !== 'head') BY[it.key] = it; });
@@ -358,13 +362,37 @@ const optName = o => (Array.isArray(o) ? o[0] : o);
 const toInt = (it, v) => (it.type === 'slider' ? Math.round(clamp(v, 0, 1) * STEPS) : Math.max(0, it.opts.findIndex(o => optName(o) === v)));
 const make = over => { const c = {}; PARAMS.forEach(it => { c[it.key] = toInt(it, it.key in over ? over[it.key] : it.def); }); return c; };
 const PRESETS = [
-  { name: 'Ollo', over: {} },
-  { name: 'Pixel', over: { mirror: 0.9, catchMood: 0.9, cheer: 0.9, sensitive: 0.7, humor: 0.95, caring: 0.5, questions: 0.8, replyLen: 0.35, formal: 0, speakVoice: 'Airy', talkRate: 0.75, shell: 'Sunflower', trim: 'Black', finish: 0.15, headSize: 0.75, bodySize: 0.2, ears: 'Antennas', earLen: 0.7, arms: 'Big', eyeShape: 'Round', eyeSize: 0.75, pupil: 'Sparkle', colSeek: 'Aqua', colLock: 'Pink', colLost: 'White', energy: 0.95, speed: 0.9, follow: 0.8, tilt: 0.4, blink: 0.7, curiosity: 0.9, patience: 0.2, warmup: 0.1, loyal: 0.2, missing: 0.7, warmth: 0.95, shy: 0, space: 0.1, pitch: 0.8, chatty: 0.75 } },
-  { name: 'Moss', over: { mirror: 0.5, catchMood: 0.85, cheer: 0.55, sensitive: 0.8, humor: 0.3, caring: 0.95, questions: 0.3, replyLen: 0.2, formal: 0.3, speakVoice: 'Rounded', talkRate: 0.3, shell: 'Mint', trim: 'Teal', finish: 0.6, headShape: 0.7, bodyShape: 0.75, ears: 'Round', arms: 'Small', chest: 'Heart', eyeShape: 'Wide', eyeGap: 0.6, mouth: 'Dot', cheeks: 0.9, lids: 0.2, tint: 'Forest', colSeek: 'Mint', colLock: 'Gold', colLost: 'Sky', energy: 0.3, speed: 0.3, follow: 0.3, tilt: 0.5, curiosity: 0.3, patience: 0.75, warmup: 0.85, loyal: 0.85, missing: 0.85, warmth: 0.55, shy: 0.85, space: 0.9, wave: 'Off', voice: 'Bubble', pitch: 0.6, chatty: 0.1 } },
-  { name: 'Vigil', over: { mirror: 0.05, catchMood: 0.1, cheer: 0.3, sensitive: 0.1, humor: 0.05, caring: 0.3, questions: 0.1, replyLen: 0.15, formal: 0.9, speakVoice: 'Glassy', talkRate: 0.55, shell: 'Graphite', trim: 'Steel', finish: 0.8, headShape: 0.65, neck: 0.12, bodySize: 0.65, bodyShape: 0.55, ears: 'None', arms: 'None', chest: 'Off', eyeShape: 'Square', eyeSize: 0.4, eyeGap: 0.55, pupil: 'None', mouth: 'None', cheeks: 0, lids: 0.15, screen: 0.6, screenRound: 0.2, tint: 'Black', colSeek: 'Aqua', colLock: 'Lime', colLost: 'Amber', energy: 0.1, speed: 0.75, follow: 0.9, tilt: 0, blink: 0.15, curiosity: 0.6, patience: 1, warmup: 0.3, loyal: 1, missing: 0.25, warmth: 0.15, shy: 0, space: 0.5, wave: 'Off', voice: 'Robot', pitch: 0.2, chatty: 0 } },
-  { name: 'Dozy', over: { mirror: 0.4, catchMood: 0.5, cheer: 0.5, sensitive: 0.4, humor: 0.5, caring: 0.6, questions: 0.2, replyLen: 0.2, formal: 0.2, speakVoice: 'Rounded', talkRate: 0.1, shell: 'Lilac', trim: 'White', finish: 0.5, headSize: 0.6, bodyShape: 0.8, ears: 'Fins', earLen: 0.9, eyeShape: 'Wide', eyeSize: 0.6, lids: 0.6, tint: 'Plum', colSeek: 'Violet', colLock: 'Pink', colLost: 'Sky', energy: 0.12, speed: 0.15, follow: 0.4, tilt: 0.6, blink: 0.8, curiosity: 0.15, patience: 0.1, warmup: 0.7, missing: 0.4, warmth: 0.6, shy: 0.3, voice: 'Bubble', pitch: 0.25, chatty: 0.15 } },
-  { name: 'Miso', over: { mirror: 0.3, catchMood: 0.3, cheer: 0.6, sensitive: 0.6, humor: 0.75, caring: 0.3, questions: 0.7, replyLen: 0.3, formal: 0.2, speakVoice: 'Airy', talkRate: 0.6, shell: 'Snow', trim: 'Copper', headShape: 0.6, bodySize: 0.35, ears: 'Pointy', earLen: 0.6, arms: 'None', chest: 'Heart', eyeShape: 'Tall', eyeSize: 0.65, pupil: 'Sparkle', pupilSize: 0.3, mouth: 'Cat', cheeks: 0.8, tint: 'Cocoa', colSeek: 'Gold', colLock: 'Lime', colLost: 'Pink', energy: 0.6, speed: 0.8, follow: 0.35, tilt: 0.9, curiosity: 0.85, patience: 0.3, warmup: 0.6, loyal: 0.15, missing: 0.1, warmth: 0.5, shy: 0.2, space: 0.8, wave: 'Off', pitch: 0.7, chatty: 0.4 } },
+  { name: 'Ollo', group: 'Friendly', over: {} },
+  { name: 'Pixel', group: 'Friendly', over: { mirror: 0.9, catchMood: 0.9, cheer: 0.9, sensitive: 0.7, humor: 0.95, caring: 0.5, questions: 0.8, replyLen: 0.35, formal: 0, speakVoice: 'Airy', talkRate: 0.75, shell: 'Sunflower', trim: 'Black', finish: 0.15, headSize: 0.75, bodySize: 0.2, ears: 'Antennas', earLen: 0.7, arms: 'Big', eyeShape: 'Round', eyeSize: 0.75, pupil: 'Sparkle', colSeek: 'Aqua', colLock: 'Pink', colLost: 'White', energy: 0.95, speed: 0.9, follow: 0.8, tilt: 0.4, blink: 0.7, curiosity: 0.9, patience: 0.2, warmup: 0.1, loyal: 0.2, missing: 0.7, warmth: 0.95, shy: 0, space: 0.1, pitch: 0.8, chatty: 0.75 } },
+  { name: 'Moss', group: 'Friendly', over: { mirror: 0.5, catchMood: 0.85, cheer: 0.55, sensitive: 0.8, humor: 0.3, caring: 0.95, questions: 0.3, replyLen: 0.2, formal: 0.3, speakVoice: 'Rounded', talkRate: 0.3, shell: 'Mint', trim: 'Teal', finish: 0.6, headShape: 0.7, bodyShape: 0.75, ears: 'Round', arms: 'Small', chest: 'Heart', eyeShape: 'Wide', eyeGap: 0.6, mouth: 'Dot', cheeks: 0.9, lids: 0.2, tint: 'Forest', colSeek: 'Mint', colLock: 'Gold', colLost: 'Sky', energy: 0.3, speed: 0.3, follow: 0.3, tilt: 0.5, curiosity: 0.3, patience: 0.75, warmup: 0.85, loyal: 0.85, missing: 0.85, warmth: 0.55, shy: 0.85, space: 0.9, wave: 'Off', voice: 'Bubble', pitch: 0.6, chatty: 0.1 } },
+  { name: 'Vigil', group: 'Friendly', over: { mirror: 0.05, catchMood: 0.1, cheer: 0.3, sensitive: 0.1, humor: 0.05, caring: 0.3, questions: 0.1, replyLen: 0.15, formal: 0.9, speakVoice: 'Glassy', talkRate: 0.55, shell: 'Graphite', trim: 'Steel', finish: 0.8, headShape: 0.65, neck: 0.12, bodySize: 0.65, bodyShape: 0.55, ears: 'None', arms: 'None', chest: 'Off', eyeShape: 'Square', eyeSize: 0.4, eyeGap: 0.55, pupil: 'None', mouth: 'None', cheeks: 0, lids: 0.15, screen: 0.6, screenRound: 0.2, tint: 'Black', colSeek: 'Aqua', colLock: 'Lime', colLost: 'Amber', energy: 0.1, speed: 0.75, follow: 0.9, tilt: 0, blink: 0.15, curiosity: 0.6, patience: 1, warmup: 0.3, loyal: 1, missing: 0.25, warmth: 0.15, shy: 0, space: 0.5, wave: 'Off', voice: 'Robot', pitch: 0.2, chatty: 0 } },
+  { name: 'Dozy', group: 'Friendly', over: { mirror: 0.4, catchMood: 0.5, cheer: 0.5, sensitive: 0.4, humor: 0.5, caring: 0.6, questions: 0.2, replyLen: 0.2, formal: 0.2, speakVoice: 'Rounded', talkRate: 0.1, shell: 'Lilac', trim: 'White', finish: 0.5, headSize: 0.6, bodyShape: 0.8, ears: 'Fins', earLen: 0.9, eyeShape: 'Wide', eyeSize: 0.6, lids: 0.6, tint: 'Plum', colSeek: 'Violet', colLock: 'Pink', colLost: 'Sky', energy: 0.12, speed: 0.15, follow: 0.4, tilt: 0.6, blink: 0.8, curiosity: 0.15, patience: 0.1, warmup: 0.7, missing: 0.4, warmth: 0.6, shy: 0.3, voice: 'Bubble', pitch: 0.25, chatty: 0.15 } },
+  { name: 'Miso', group: 'Friendly', over: { mirror: 0.3, catchMood: 0.3, cheer: 0.6, sensitive: 0.6, humor: 0.75, caring: 0.3, questions: 0.7, replyLen: 0.3, formal: 0.2, speakVoice: 'Airy', talkRate: 0.6, shell: 'Snow', trim: 'Copper', headShape: 0.6, bodySize: 0.35, ears: 'Pointy', earLen: 0.6, arms: 'None', chest: 'Heart', eyeShape: 'Tall', eyeSize: 0.65, pupil: 'Sparkle', pupilSize: 0.3, mouth: 'Cat', cheeks: 0.8, tint: 'Cocoa', colSeek: 'Gold', colLock: 'Lime', colLost: 'Pink', energy: 0.6, speed: 0.8, follow: 0.35, tilt: 0.9, curiosity: 0.85, patience: 0.3, warmup: 0.6, loyal: 0.15, missing: 0.1, warmth: 0.5, shy: 0.2, space: 0.8, wave: 'Off', pitch: 0.7, chatty: 0.4 } },
 ];
+PRESETS.push(
+  { name: 'Ranger', group: 'Tactical & serious', over: { style: 'Tactical', shell: 'Ranger', trim: 'Olive drab', pattern: 'Camo', finish: 0.9, headSize: 0.45, headShape: 0.62, neck: 0.08, bodySize: 0.6, bodyShape: 0.55,
+    ears: 'Antennas', earLen: 0.75, arms: 'Small', chest: 'Off', eyeShape: 'Slit', eyeSize: 0.5, eyeGap: 0.55, pupil: 'None', mouth: 'None', cheeks: 0, lids: 0.05,
+    screen: 0.55, screenRound: 0.12, tint: 'Black', faceDeco: 'HUD', colSeek: 'Night vision', colLock: 'Amber', colLost: 'Red',
+    energy: 0.3, speed: 0.85, follow: 0.8, tilt: 0, blink: 0.25, wave: 'Off', curiosity: 0.75, patience: 0.95, warmup: 0.35, loyal: 0.9, missing: 0.3,
+    cheer: 0.35, warmth: 0.3, shy: 0, sensitive: 0.15, humor: 0.12, caring: 0.45, space: 0.5, mirror: 0.12, catchMood: 0.2,
+    replyLen: 0.15, formal: 0.75, questions: 0.2, voice: 'Robot', pitch: 0.25, chatty: 0.05, speakVoice: 'Glassy', talkRate: 0.6 } },
+  { name: 'Warden', group: 'Tactical & serious', over: { style: 'Sentinel', shell: 'Gunmetal', trim: 'Black', pattern: 'Panels', finish: 0.7, headSize: 0.3, headShape: 0.4, neck: 0.1, bodySize: 0.7, bodyShape: 0.5,
+    ears: 'None', arms: 'None', chest: 'Off', eyeShape: 'Lens', eyeSize: 0.45, pupil: 'Dot', pupilSize: 0.35, mouth: 'None', cheeks: 0, lids: 0.1,
+    screen: 0.5, screenRound: 0.05, tint: 'Black', faceDeco: 'Scanlines', colSeek: 'Ice', colLock: 'Red', colLost: 'Amber',
+    energy: 0.05, speed: 0.65, follow: 1, tilt: 0, blink: 0.1, wave: 'Off', curiosity: 0.55, patience: 1, warmup: 0.2, loyal: 1, missing: 0.1,
+    cheer: 0.22, warmth: 0.1, shy: 0, sensitive: 0.05, humor: 0, caring: 0.15, space: 0.5, mirror: 0, catchMood: 0,
+    replyLen: 0.1, formal: 1, questions: 0.05, voice: 'Robot', pitch: 0.1, chatty: 0, speakVoice: 'Glassy', talkRate: 0.4 } },
+  { name: 'Aria', group: 'Polished', over: { style: 'Sleek', shell: 'Pearl', trim: 'Gold', pattern: 'None', finish: 0.08, headSize: 0.42, headShape: 0.4, neck: 0.15, bodySize: 0.5, bodyShape: 0.4,
+    ears: 'None', arms: 'Small', chest: 'Off', eyeShape: 'Round', eyeSize: 0.5, eyeGap: 0.45, pupil: 'Sparkle', pupilSize: 0.45, mouth: 'Smile', cheeks: 0.25, lids: 0.12,
+    screen: 0.62, screenRound: 0.95, tint: 'Black', faceDeco: 'None', colSeek: 'Ice', colLock: 'Aqua', colLost: 'Violet',
+    energy: 0.35, speed: 0.6, follow: 0.6, tilt: 0.25, blink: 0.5, wave: 'On', cheer: 0.7, warmth: 0.72, shy: 0.05, sensitive: 0.4, humor: 0.35, caring: 0.85,
+    mirror: 0.55, catchMood: 0.6, replyLen: 0.35, formal: 0.65, questions: 0.5, voice: 'Chirp', pitch: 0.55, chatty: 0.1, speakVoice: 'Airy', talkRate: 0.5 } },
+  { name: 'Kite', group: 'Scout', over: { style: 'Hover', shell: 'Snow', trim: 'Safety orange', pattern: 'Panels', finish: 0.35, headSize: 0.55, headShape: 0.55, bodySize: 0.5,
+    ears: 'Antennas', earLen: 0.45, arms: 'None', chest: 'Round', eyeShape: 'Wide', eyeSize: 0.55, pupil: 'Dot', mouth: 'Dot', cheeks: 0.2,
+    screen: 0.5, screenRound: 0.6, tint: 'Navy', faceDeco: 'HUD', colSeek: 'Aqua', colLock: 'Lime', colLost: 'Amber',
+    energy: 0.85, speed: 0.95, follow: 0.85, tilt: 0.3, blink: 0.6, curiosity: 1, patience: 0.25, warmup: 0.15, loyal: 0.3, missing: 0.5,
+    cheer: 0.7, warmth: 0.6, shy: 0, sensitive: 0.55, humor: 0.6, caring: 0.4, mirror: 0.6, catchMood: 0.6,
+    replyLen: 0.2, formal: 0.2, questions: 0.8, voice: 'Chirp', pitch: 0.75, chatty: 0.4, speakVoice: 'Airy', talkRate: 0.8 } });
 const NAMES = ['Pip', 'Nova', 'Bolt', 'Mochi', 'Zuzu', 'Tiko', 'Lumi', 'Bix', 'Kiki', 'Roo', 'Juno', 'Echo', 'Dot', 'Nori'];
 let cfg = make({}), name = 'Ollo';
 const val = key => cfg[key] / STEPS;
@@ -398,7 +426,7 @@ class Spring {
 
 /* ---------- the face: drawn on a canvas, shown on the curved screen ---------- */
 const COL = { seek: [121, 210, 255], lock: [255, 182, 72], lost: [183, 162, 255], sleep: [104, 136, 178] };
-const F = { w: 176, h: 198, r: 80, gap: 186, pupil: 'Dot', pupilSize: 1, mouth: 'Smile', corner: 196, tint: TINT[0][1] };   // face style, set by apply()
+const F = { w: 176, h: 198, r: 80, gap: 186, pupil: 'Dot', pupilSize: 1, mouth: 'Smile', corner: 196, tint: TINT[0][1], lens: false, deco: 'None' };   // face style, set by apply()
 const FW = 1024, FH = 512;
 const faceCv = document.createElement('canvas'); faceCv.width = FW; faceCv.height = FH;
 const fx = faceCv.getContext('2d');
@@ -441,6 +469,7 @@ function drawEye(c, side, f, rgb) {
     const pr = Math.min(0.215 * Math.min(w, h) * f.pupil * F.pupilSize * (spark ? 1.2 : 1), Math.min(w, h) / 2 - 8);
     const mx = Math.max(2, w / 2 - pr - 9), my = Math.max(2, h / 2 - pr - 9);
     const px = cx + clamp(f.gx * 46 - side * f.verg, -mx, mx), py = cy - clamp(f.gy * 48, -my, my);
+    if (F.lens) { for (let i = 0; i < 2; i++) { c.beginPath(); c.arc(px, py, pr * (1.75 + i * 0.55), 0, TAU); c.lineWidth = 7 - i * 3; c.strokeStyle = `rgba(8,14,26,${0.3 - i * 0.12})`; c.stroke(); } }
     c.beginPath(); c.arc(px, py, pr + 13, 0, TAU); c.fillStyle = 'rgba(8,14,26,.16)'; c.fill();
     c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fillStyle = '#070b14'; c.fill();
     c.beginPath(); c.arc(px - pr * 0.36, py - pr * 0.4, pr * (spark ? 0.38 : 0.3), 0, TAU); c.fillStyle = 'rgba(255,255,255,.95)'; c.fill();
@@ -467,7 +496,23 @@ function drawFace(f) {
     const b = c.createRadialGradient(bx, by, 4, bx, by, 60); b.addColorStop(0, `rgba(255,118,134,${0.5 * Math.min(1, f.blush)})`); b.addColorStop(1, 'rgba(255,118,134,0)');
     c.save(); c.translate(bx, by); c.scale(1, 0.55); c.translate(-bx, -by); c.fillStyle = b; c.fillRect(bx - 70, by - 70, 140, 140); c.restore();
   }
-  drawEye(c, -1, f, rgb); drawEye(c, 1, f, rgb);
+  if (F.lens) drawEye(c, 0, f, rgb); else { drawEye(c, -1, f, rgb); drawEye(c, 1, f, rgb); }
+  if (F.deco === 'HUD') {
+    const a = 0.5 * f.bright, x0 = 92, y0 = 70, x1 = FW - 92, y1 = FH - 70, L = 46;
+    c.strokeStyle = `rgba(${rgb},${a})`; c.lineWidth = 4; c.lineCap = 'square';
+    c.beginPath();
+    for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { c.moveTo(x, y + dy * L); c.lineTo(x, y); c.lineTo(x + dx * L, y); }
+    c.stroke();
+    c.lineWidth = 2; c.beginPath();
+    for (let i = -6; i <= 6; i++) { const x = FW / 2 + i * 22 + f.gx * 18; c.moveTo(x, y0 + 4); c.lineTo(x, y0 + (i % 3 ? 12 : 22)); }
+    c.stroke();
+    c.fillStyle = `rgba(${rgb},${a * 0.8})`;
+    [62, 38, 80, 24].forEach((w, i) => c.fillRect(x0 + 16, y1 - 20 - i * 12, w, 5));
+    const t = (performance.now() / 1000) % 1;
+    c.fillRect(x1 - 84, y1 - 22, 68 * t, 5);
+  } else if (F.deco === 'Scanlines') {
+    c.fillStyle = 'rgba(0,0,0,.24)'; for (let y = 0; y < FH; y += 7) c.fillRect(0, y, FW, 3);
+  }
   const mx = FW / 2 + f.gx * 16, my = clamp(224 + F.h * 0.5 + 78, 380, 440) - f.gy * 10, ink = `rgba(${rgb},${0.9 * f.bright})`;
   c.lineCap = 'round'; c.lineJoin = 'round';
   if (F.mouth !== 'None') {
@@ -512,12 +557,70 @@ const fillLight = new THREE.DirectionalLight(lin(0xffffff), 0.22); fillLight.pos
 const shellMat = new THREE.MeshPhysicalMaterial({ color: lin(0xece6dc), roughness: 0.4, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.22 });
 const trimMat = new THREE.MeshStandardMaterial({ color: lin(0x2a3348), roughness: 0.5, metalness: 0.25 });
 const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+const armorMat = new THREE.MeshPhysicalMaterial({ color: lin(0xece6dc), roughness: 0.6, metalness: 0, clearcoat: 0.2, flatShading: true });
+const trimFlat = new THREE.MeshStandardMaterial({ color: lin(0x2a3348), roughness: 0.55, metalness: 0.3, flatShading: true });
+const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+const group = (...kids) => { const g = new THREE.Group(); kids.forEach(k => g.add(k)); return g; };
+const lathe = (pts, n = 48) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
+const ring = (r, t, mat, y, seg = 48) => { const m = mesh(new THREE.TorusGeometry(r, t, 8, seg), mat, 0, y, 0); m.rotation.x = Math.PI / 2; return m; };
+/* surface patterns: greyscale pictures that darken the shell colour in places */
+const patterns = {};
+function patternTex(kind) {
+  if (kind === 'None') return null;
+  if (patterns[kind]) return patterns[kind];
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const c = cv.getContext('2d');
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 1024, 512);
+  if (kind === 'Camo') {
+    for (const [tone, n, r] of [['#b4b4b4', 70, 60], ['#7e7e7e', 60, 46], ['#565656', 45, 32]])
+      for (let i = 0; i < n; i++) {
+        const x = rnd() * 1024, y = rnd() * 512; c.fillStyle = tone; c.beginPath();
+        for (let k = 0; k < 9; k++) { const a = k / 9 * TAU, rr2 = r * (0.5 + rnd()); c.lineTo(x + Math.cos(a) * rr2 * 1.5, y + Math.sin(a) * rr2); }
+        c.closePath(); c.fill();
+        for (const dx of [-1024, 1024]) { c.save(); c.translate(dx, 0); c.fill(); c.restore(); }
+      }
+  } else if (kind === 'Panels') {
+    c.strokeStyle = 'rgba(0,0,0,.42)'; c.lineWidth = 3; c.fillStyle = 'rgba(0,0,0,.35)';
+    for (let row = 0; row < 4; row++) {
+      const y = row * 128; c.beginPath(); c.moveTo(0, y + 1); c.lineTo(1024, y + 1); c.stroke();
+      for (let x = (row % 2) * 85; x < 1024; x += 170) {
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 128); c.stroke();
+        for (const [ox, oy] of [[12, 12], [158, 12], [12, 116], [158, 116]]) { c.beginPath(); c.arc(x + ox, y + oy, 3.2, 0, TAU); c.fill(); }
+      }
+    }
+  } else {
+    c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 2.5; const R = 26, h = R * Math.sqrt(3);
+    for (let row = -1; row < 512 / h + 1; row++) for (let col = -1; col < 1024 / (R * 3) + 1; col++)
+      for (const off of [0, 1]) {
+        const cx = col * R * 3 + off * R * 1.5, cy = row * h + off * h / 2; c.beginPath();
+        for (let k = 0; k <= 6; k++) { const a = k * Math.PI / 3; c.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); } c.stroke();
+      }
+  }
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return (patterns[kind] = t);
+}
 const ball = (r, mat, w = 20, h = 16) => new THREE.Mesh(new THREE.SphereGeometry(r, w, h), mat);
 
 const rig = new THREE.Group(); scene.add(rig);
 const profile = [];
 for (let i = 0; i <= 36; i++) { const t = i / 36; profile.push(new THREE.Vector2(Math.pow(Math.sin(Math.PI * Math.pow(t, 0.82)), 0.62) + 1e-4, lerp(-0.95, 0.95, t))); }
-const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 56), shellMat); rig.add(body);
+const bodyRoot = new THREE.Group(); rig.add(bodyRoot);
+const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 56), shellMat);
+const hexy = (rt, rb, h, mat, y) => { const m = mesh(new THREE.CylinderGeometry(rt, rb, h, 6), mat, 0, y, 0); m.rotation.y = Math.PI / 6; return m; };
+const BODIES = {   // each body fits the same box as the classic one: about 2 wide and 1.9 tall, centred on the origin
+  Classic: { g: group(body), chest: [0.274, 0.88] },
+  Tactical: { g: group(hexy(0.8, 0.95, 1.45, armorMat, 0.1), hexy(0.98, 0.86, 0.42, trimFlat, -0.74), hexy(0.52, 0.8, 0.2, trimFlat, 0.92),
+    mesh(new THREE.BoxGeometry(0.8, 0.6, 0.1), trimFlat, 0, 0.24, 0.76), mesh(new THREE.BoxGeometry(0.26, 0.22, 0.16), trimFlat, -0.3, -0.36, 0.74), mesh(new THREE.BoxGeometry(0.26, 0.22, 0.16), trimFlat, 0.3, -0.36, 0.74)), chest: [0.24, 0.84] },
+  Sentinel: { g: group(mesh(lathe([[0.001, -0.95], [0.98, -0.95], [1, -0.84], [0.86, -0.78], [0.8, 0.6], [0.7, 0.86], [0.45, 0.95], [0.001, 0.95]]), shellMat),
+    ring(0.825, 0.035, trimMat, 0.2), ring(0.84, 0.035, trimMat, -0.3), mesh(new THREE.CylinderGeometry(1.04, 1.08, 0.16, 48), trimMat, 0, -0.9, 0),
+    mesh(new THREE.BoxGeometry(0.07, 0.7, 0.03), glowMat, 0, 0.0, 0.83)), chest: [0.274, 0.84] },
+  Sleek: { g: group(mesh(lathe([[0.001, -0.95], [0.46, -0.95], [0.66, -0.8], [0.76, -0.45], [0.76, -0.1], [0.68, 0.35], [0.52, 0.72], [0.36, 0.9], [0.001, 0.95]]), shellMat),
+    ring(0.4, 0.03, trimMat, 0.86), ring(0.69, 0.018, trimMat, -0.86)), chest: [0.2, 0.74] },
+  Hover: { g: group(mesh(new THREE.SphereGeometry(0.5, 32, 20), shellMat, 0, 0.62, 0), ring(0.72, 0.1, trimFlat, 0.02, 6), ring(0.72, 0.045, glowMat, -0.08),
+    mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 12), trimMat, 0, 0.3, 0), (() => { const m = mesh(new THREE.ConeGeometry(0.16, 0.34, 20), glowMat, 0, 0.0, 0); m.rotation.x = Math.PI; return m; })()), chest: [0.62, 0.5] },
+};
+BODIES.Hover.g.children[0].scale.y = 0.82;
+for (const k in BODIES) bodyRoot.add(BODIES[k].g);
 const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.44, 28), trimMat); rig.add(neck);
 const chestRing = ball(0.21, trimMat, 24); chestRing.scale.z = 0.35; rig.add(chestRing);
 const chest = ball(0.15, glowMat, 24); chest.scale.z = 0.5; rig.add(chest);
@@ -534,7 +637,23 @@ const armL = makeArm(), armR = makeArm();
 
 const head = new THREE.Group(); head.rotation.order = 'YXZ'; rig.add(head);
 const skull = new THREE.Group(); skull.position.y = 0.95; head.add(skull);
-skull.add(ball(1, shellMat, 64, 48));
+const skullMesh = ball(1, shellMat, 64, 48); skull.add(skullMesh);
+const ballGeo = skullMesh.geometry, canGeo = lathe([[0.001, -0.92], [0.75, -0.92], [0.97, -0.76], [1, -0.5], [1, 0.45], [0.94, 0.72], [0.7, 0.92], [0.35, 0.99], [0.001, 1]], 64);
+const helmetShell = mesh(new THREE.SphereGeometry(1.07, 12, 8, Math.PI / 2 + 1.06, TAU - 2.12, 0, Math.PI * 0.6), armorMat);
+const brow = (() => { const t = mesh(new THREE.TorusGeometry(1.02, 0.08, 4, 14, 2.3), trimFlat); t.rotation.x = Math.PI / 2; const g = group(t); g.rotation.y = 1.15 - Math.PI / 2; g.position.y = 0.27; return g; })();
+const HEADS = {
+  Tactical: group(helmetShell, brow,
+    (() => { const m = mesh(new THREE.BoxGeometry(0.2, 0.55, 0.52), armorMat, -1.0, -0.28, 0.12); m.rotation.y = -0.35; return m; })(),
+    (() => { const m = mesh(new THREE.BoxGeometry(0.2, 0.55, 0.52), armorMat, 1.0, -0.28, 0.12); m.rotation.y = 0.35; return m; })(),
+    mesh(new THREE.BoxGeometry(0.13, 0.08, 0.95), trimFlat, 0, 1.08, -0.08),
+    (() => { const m = mesh(new THREE.BoxGeometry(0.36, 0.13, 0.16), trimFlat, 0, 0.7, 0.78); m.rotation.x = -0.55; return m; })(),
+    mesh(new THREE.BoxGeometry(0.24, 0.3, 0.38), trimFlat, 1.1, 0.05, -0.38), mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), glowMat, 1.23, 0.1, -0.38)),
+  Sentinel: group(ball(0.2, glowMat, 24, 12), ring(0.27, 0.04, trimMat, 1.0),
+    mesh(new THREE.BoxGeometry(0.06, 0.5, 0.3), trimFlat, -1.02, -0.05, -0.2), mesh(new THREE.BoxGeometry(0.06, 0.5, 0.3), trimFlat, 1.02, -0.05, -0.2)),
+  Sleek: group(ring(0.5, 0.026, glowMat, 1.24, 64)),
+};
+HEADS.Sentinel.children[0].position.y = 1.0; HEADS.Sentinel.children[0].scale.y = 0.6;
+for (const k in HEADS) skull.add(HEADS[k]);
 const faceTex = new THREE.CanvasTexture(faceCv); faceTex.encoding = THREE.sRGBEncoding; faceTex.generateMipmaps = false; faceTex.minFilter = THREE.LinearFilter;
 const visor = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false }));
 skull.add(visor);
@@ -595,23 +714,31 @@ function apply() {
   const fin = val('finish');
   shellMat.color.copy(lin(colour('shell'))); shellMat.roughness = lerp(0.18, 0.85, fin); shellMat.clearcoat = lerp(0.9, 0.05, fin); shellMat.clearcoatRoughness = lerp(0.15, 0.5, fin);
   trimMat.color.copy(lin(colour('trim')));
+  const style = pick('style'), tex = patternTex(pick('pattern'));
+  armorMat.color.copy(shellMat.color); armorMat.roughness = Math.max(0.45, shellMat.roughness); trimFlat.color.copy(trimMat.color);
+  for (const m of [shellMat, armorMat]) if (m.map !== tex) { m.map = tex; m.needsUpdate = true; }
+  for (const k in BODIES) BODIES[k].g.visible = k === style;
+  for (const k in HEADS) HEADS[k].visible = k === style;
+  skullMesh.geometry = style === 'Sentinel' ? canGeo : ballGeo;
+  G.style = style;
   COL.seek = hexRgb(colour('colSeek')); COL.lock = hexRgb(colour('colLock')); COL.lost = hexRgb(colour('colLost'));
   document.documentElement.style.setProperty('--lock', colour('colLock'));
 
   /* head and neck */
   const hs = lerp(0.8, 1.2, val('headSize')), wide = lerp(0.86, 1.14, val('headShape')), hx = 1.14 * wide, hy = 0.98 / Math.sqrt(wide), n = lerp(0, 0.6, val('neck'));
-  skull.scale.set(hx, hy, 1); head.scale.setScalar(hs); head.position.y = -0.95 + n;
-  neck.scale.y = (0.44 + n) / 0.44; neck.position.y = -1.08 + n / 2;
+  const tallK = style === 'Sleek' ? 1.1 : 1;
+  skull.scale.set(hx * (style === 'Sleek' ? 0.94 : 1), hy * tallK, 1); head.scale.setScalar(hs); head.position.y = -0.95 + n;
+  neck.scale.y = (0.44 + n) / 0.44; neck.position.y = -1.08 + n / 2; neck.visible = style !== 'Hover';
   G.headY = head.position.y + hs * 0.95;
 
   /* body, chest light, arms */
   const bs = lerp(0.7, 1.3, val('bodySize')), bw = lerp(0.75, 1.25, val('bodyShape'));
-  const sx = 0.86 * bs * bw, sy = 0.84 * bs, sz = 0.78 * bs * bw, cy = -1.10 - 0.95 * sy, cz = 0.88 * sz, chY = cy + 0.274 * sy, chK = Math.min(1.2, bs);
-  body.scale.set(sx, sy, sz); body.position.y = cy; G.sy = sy;
+  const sx = 0.86 * bs * bw, sy = 0.84 * bs, sz = 0.78 * bs * bw, cy = -1.10 - 0.95 * sy, cz = BODIES[style].chest[1] * sz, chY = cy + BODIES[style].chest[0] * sy, chK = Math.min(1.2, bs) * (style === 'Hover' ? 0.7 : 1);
+  bodyRoot.scale.set(sx, sy, sz); bodyRoot.position.y = cy; G.sy = sy;
   chestRing.position.set(0, chY, cz - 0.016); chest.position.set(0, chY, cz + 0.004); heart.position.set(0, chY - 0.01, cz + 0.035);
   chestRing.scale.set(chK, chK, 0.35 * chK); chest.scale.set(chK, chK, 0.5 * chK); heart.scale.setScalar(0.3 * chK);
   const chestKind = pick('chest'); chestRing.visible = chest.visible = chestKind === 'Round'; heart.visible = chestKind === 'Heart';
-  const arms = pick('arms'); G.arms = arms !== 'None';
+  const arms = style === 'Hover' ? 'None' : pick('arms'); G.arms = arms !== 'None';
   for (const [a, side] of [[armL, -1], [armR, 1]]) { a.visible = G.arms; a.position.set(side * 0.8 * sx, cy + 0.43 * sy, 0.02); a.scale.setScalar((arms === 'Big' ? 1.35 : 1) * Math.min(1.15, bs)); }
   G.bottom = cy - 0.95 * sy; floor.position.y = G.bottom - 0.012; floor.scale.setScalar(clamp(sx / 0.86, 0.8, 1.4));
 
@@ -625,16 +752,22 @@ function apply() {
     else { e.root.position.set(e.side * hx * 0.6, 0.95 + hy * 0.76, 0); e.pivot.position.x = 0; e.pivot.scale.setScalar(big); }
   }
   E.base = onSide ? 0 : 0.62; E.k = onSide ? 1 : 0.2; E.kx = onSide ? 1 : 0.3;
-  const earTop = kind === 'None' ? hy : onSide ? 0.4 + 0.88 * len : hy * 0.76 + 0.55 * big;
+  let earTop = (kind === 'None' ? hy : onSide ? 0.4 + 0.88 * len : hy * 0.76 + 0.55 * big) * (onSide ? 1 : tallK);
+  if (style === 'Sleek') earTop = Math.max(earTop, 1.32 * hy * tallK); if (style === 'Sentinel' || style === 'Tactical') earTop = Math.max(earTop, 1.2 * hy);
   G.top = head.position.y + hs * (0.95 + Math.max(hy, earTop));
   G.halfW = Math.max(hs * (hx + (kind === 'None' ? 0.1 : onSide ? 0.5 : 0.25)), sx + (G.arms ? 0.3 : 0.05));
 
   /* face screen and face style */
-  const v = lerp(0.78, 1.26, val('screen'));
-  if (v !== visorSize) { visorSize = v; visor.geometry.dispose(); visor.geometry = new THREE.SphereGeometry(1.012, 48, 24, Math.PI / 2 - 1.85 * v / 2, 1.85 * v, Math.PI / 2 + 0.12 - v / 2, v); }
-  const shape = { Tall: [176, 198, 80], Round: [188, 188, 94], Wide: [216, 152, 70], Square: [174, 174, 38] }[pick('eyeShape')], es = lerp(0.7, 1.3, val('eyeSize'));
+  const v = lerp(0.78, 1.26, val('screen')), VS = { Classic: [1, 1], Tactical: [1.1, 0.62], Sentinel: [1.15, 0.6], Sleek: [1.12, 1.18], Hover: [1, 1] }[style];
+  const vw = 1.85 * v * VS[0], vh = v * VS[1], vkey = style + v;
+  if (vkey !== visorSize) {
+    visorSize = vkey; visor.geometry.dispose();
+    if (style === 'Sentinel') { visor.geometry = new THREE.CylinderGeometry(1.012, 1.012, vh * 0.98, 48, 1, true, -vw / 2, vw); visor.position.y = -0.12; }
+    else { visor.geometry = new THREE.SphereGeometry(1.012, 48, 24, Math.PI / 2 - vw / 2, vw, Math.PI / 2 + 0.12 - vh / 2, vh); visor.position.y = 0; }
+  }
+  const shape = { Tall: [176, 198, 80], Round: [188, 188, 94], Wide: [216, 152, 70], Square: [174, 174, 38], Slit: [262, 96, 24], Lens: [290, 290, 145] }[pick('eyeShape')], es = lerp(0.7, 1.3, val('eyeSize'));
   F.w = shape[0] * es; F.h = shape[1] * es; F.r = shape[2] * es; F.gap = lerp(136, 236, val('eyeGap'));
-  F.pupil = pick('pupil'); F.pupilSize = lerp(0.6, 1.4, val('pupilSize')); F.mouth = pick('mouth'); F.corner = lerp(70, 244, val('screenRound')); F.tint = colour('tint');
+  F.pupil = pick('pupil'); F.pupilSize = lerp(0.6, 1.4, val('pupilSize')); F.mouth = pick('mouth'); F.corner = lerp(70, 244, val('screenRound')); F.tint = colour('tint'); F.lens = pick('eyeShape') === 'Lens'; F.deco = pick('faceDeco');
 
   /* character */
   const en = val('energy'), cu = val('curiosity'), spd = val('speed'), lo = val('loyal'), chk = val('cheeks');
@@ -1087,7 +1220,9 @@ function animate(dt, now) {
   const breath = B.state === 'asleep' ? 0.035 * Math.sin(now * 0.9) : 0.018 * Math.sin(now * K.breath);
   const hop = calm ? 0 : look.hop * Math.abs(Math.sin(now * 6.5));
   rig.position.set(0, breath + hop, sp.lean.x); rig.rotation.x = sp.lean.x * 0.1; rig.rotation.y = hy * 0.16;
-  body.scale.y = G.sy * (1 + breath * 0.5);
+  bodyRoot.scale.y = G.sy * (1 + breath * 0.5);
+  if (G.style === 'Hover') rig.position.y += (calm ? 0 : 0.07) * Math.sin(now * 1.7);
+  if (G.style === 'Sleek') HEADS.Sleek.rotation.y = now * 0.4;
   head.rotation.y = hy * 0.84; head.rotation.x = -(hp + pitch0); head.rotation.z = sp.headRoll.x;
   earL.pivot.rotation.z = E.base + E.k * sp.earL.x; earL.pivot.rotation.x = E.kx * sp.earFL.x;
   earR.pivot.rotation.z = -(E.base + E.k * sp.earR.x); earR.pivot.rotation.x = E.kx * sp.earFR.x;
@@ -1236,7 +1371,9 @@ function buildControls() {
     }
     panel.insertBefore(row, $('slot-' + it.tab) || shareRow);
   }
+  let group = '';
   for (const p of PRESETS) {
+    if (p.group !== group) { group = p.group; $('presets').appendChild(el('span', { class: 'pgrp' }, group)); }
     const b = el('button', { type: 'button', class: 'opt' }), dot = el('i');
     dot.style.background = SHELL.find(s => s[0] === (p.over.shell || 'Ceramic'))[1];
     b.append(dot, el('span', null, p.name));

@@ -18,6 +18,10 @@ Press **Build your own companion** to change looks (body, face, colours), moveme
 
 Each companion has a short share code; opening the page with `#code` at the end of the address loads that companion.
 
+### Styles
+
+Five body styles change the whole shape: **Classic** (round), **Tactical** (faceted armour, helmet, comms pod), **Sentinel** (cylinder guard on a base, single lens eye), **Sleek** (glossy capsule with a halo) and **Hover** (floats on a glowing ring). Surfaces can be plain, camo, panelled or hex; faces can add a HUD or scanlines. Ready-made: Ranger (tactical), Warden (serious guard), Aria (polished) and Kite (hover scout), next to the six friendly ones.
+
 ### Reads your face
 
 With the camera on, Ollo reads the face it is focused on: smile, open mouth, raised eyebrows, frown, blinks, head tilt and whether you are looking at it. Two personality sliders set how it responds: **Copies your expressions** (it smiles back, widens its eyes, tilts its head, blinks back) and **Catches your mood** (your smile raises its happiness, a frown lowers it). When you look away, it looks where you look.
