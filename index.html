@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ollo companion bot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{ /* one full-screen stage: the bot is the page, readouts float at the edges; single evening-room theme by choice */
+  --night:#0b1019; --room:#2a3f6e; --ink:#eef2fa; --muted:#93a1bb; --line:rgba(255,255,255,.14);
+  --seek:#79d2ff; --lock:#ffb648; --lost:#b7a2ff; --state:#6888b2;
+  --display:"Unbounded","Trebuchet MS",sans-serif; --body:"Onest","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 75% at 50% 40%,var(--room) 0%,#16203a 46%,var(--night) 100%) var(--night);
+  color:var(--ink);font:400 15px/1.45 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--state);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.mark{position:fixed;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:2px solid rgba(255,255,255,.5);pointer-events:none}
+.mark.on{border-color:var(--state);box-shadow:0 0 20px var(--state)}
+</style>
+<canvas id="stage" aria-label="Ollo, a small companion bot that looks at the people it sees"></canvas>
+<div id="marks" aria-hidden="true"></div>
+
+<style>
+.top{position:fixed;top:0;left:0;right:0;padding:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;pointer-events:none}
+.who h1{font:700 22px/1 var(--display);letter-spacing:.03em;margin:0 0 12px}
+.state{font:500 15px/1.25 var(--display);display:flex;align-items:center;gap:9px;margin:0}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--state);box-shadow:0 0 12px var(--state)}
+.sub{color:var(--muted);font-size:13px;margin:6px 0 12px;max-width:26ch;min-height:2.9em}
+.meter{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums}
+.meter b{display:block;width:92px;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.meter i{display:block;height:100%;width:0;border-radius:3px;background:var(--state)}
+.sees{position:relative;flex:none;margin:0;width:104px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#05080e;pointer-events:auto}
+.sees video{display:block;width:100%;height:100%;object-fit:cover}
+.sees canvas{position:absolute;inset:0;width:100%;height:100%}
+.sees figcaption{position:absolute;left:0;right:0;bottom:0;padding:10px 6px 5px;font-size:10.5px;text-align:center;color:var(--ink);background:linear-gradient(transparent,rgba(5,8,14,.85))}
+@media (min-width:700px){.top{padding:24px}.who h1{font-size:26px}.sees{width:184px}}
+</style>
+<header class="top">
+  <div class="who">
+    <h1>Ollo</h1>
+    <p class="state"><span class="dot"></span><span id="stateText">Asleep</span></p>
+    <p class="sub" id="subText">Wake Ollo and it will look for people.</p>
+    <div class="meter"><span>Attention</span><b><i id="meterFill"></i></b><span id="meterNum">0%</span></div>
+  </div>
+  <figure class="sees" id="sees" hidden>
+    <video id="cam" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <figcaption>What Ollo sees</figcaption>
+  </figure>
+</header>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.start{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(100%,340px)}
+.primary{width:100%;padding:15px 20px;border:0;border-radius:999px;background:var(--lock);color:#1c1303;font-weight:600;font-size:16px}
+.primary:disabled{opacity:.6;cursor:progress}
+.chip{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(11,16,25,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:14px}
+.chip[aria-pressed="true"]{border-color:var(--state);color:var(--state)}
+.fine{font-size:12px;color:var(--muted);text-align:center;margin:0;max-width:36ch}
+.live{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.notice{display:flex;gap:12px;align-items:flex-start;max-width:46ch;background:rgba(11,16,25,.86);border:1px solid var(--line);border-left:3px solid var(--lost);border-radius:12px;padding:10px 12px;font-size:13px}
+.notice p{margin:0}
+.notice button{flex:none;border:0;background:none;color:var(--muted);padding:0 2px;font-size:13px;text-decoration:underline}
+@media (min-width:900px){.notice{position:fixed;left:24px;bottom:24px;max-width:34ch}}
+</style>
+<footer class="dock">
+  <div class="notice" id="notice" hidden><p id="noticeText"></p><button id="noticeClose" type="button">Close</button></div>
+  <div class="start" id="startPanel">
+    <button class="primary" id="wakeBtn" type="button">Wake Ollo with the camera</button>
+    <button class="chip" id="practiceBtn" type="button">Practice with touch instead</button>
+    <p class="fine">Video is processed on this device. Nothing is recorded or sent anywhere.</p>
+  </div>
+  <div class="live" id="livePanel" hidden>
+    <button class="chip" id="sleepBtn" type="button">Put Ollo to sleep</button>
+    <button class="chip" id="switchBtn" type="button" hidden>Switch camera</button>
+    <button class="chip" id="viewBtn" type="button" aria-pressed="true" hidden>Camera view</button>
+    <button class="chip" id="soundBtn" type="button" aria-pressed="false">Sound</button>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rand = (a, b) => a + Math.random() * (b - a);
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const stage = $('stage'), cam = $('cam'), sees = $('sees'), overlay = $('overlay');
+const stateText = $('stateText'), subText = $('subText'), meterFill = $('meterFill'), meterNum = $('meterNum');
+const notice = $('notice'), noticeText = $('noticeText');
+const startPanel = $('startPanel'), livePanel = $('livePanel'), wakeBtn = $('wakeBtn');
+
+function tell(msg) { noticeText.textContent = msg; notice.hidden = false; }
+$('noticeClose').onclick = () => { notice.hidden = true; };
+
+if (!window.THREE) { tell('The 3D drawing library did not load. Check the internet connection and reload the page.'); return; }
+
+/* ---------- a springy follower: everything that moves on Ollo rides one of these ---------- */
+class Spring {
+  constructor(w, z, x = 0) { this.w = w; this.z = z; this.x = x; this.v = 0; this.t = x; }
+  step(dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    for (let i = 0; i < n; i++) { this.v += (this.w * this.w * (this.t - this.x) - 2 * this.z * this.w * this.v) * h; this.x += this.v * h; }
+    return this.x;
+  }
+}
+
+/* ---------- the face: drawn on a canvas, shown on the curved visor ---------- */
+const COL = { seek: [121, 210, 255], lock: [255, 182, 72], lost: [183, 162, 255], sleep: [104, 136, 178] };
+const FW = 1024, FH = 512;
+const faceCv = document.createElement('canvas'); faceCv.width = FW; faceCv.height = FH;
+const fx = faceCv.getContext('2d');
+
+function rr(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+function drawEye(c, side, f, rgb) {
+  const s = f.scale, w = 176 * s, h = 198 * s;
+  const cx = FW / 2 + side * 186 + f.gx * 26, cy = 224 - f.gy * 20;
+  const top = cy - h / 2, bot = cy + h / 2;
+  const halo = c.createRadialGradient(cx, cy, 36, cx, cy, 220 * s);
+  halo.addColorStop(0, `rgba(${rgb},${0.3 * f.bright})`); halo.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = halo; c.fillRect(cx - 230 * s, cy - 230 * s, 460 * s, 460 * s);
+
+  const yT = top - 14 + f.lidTop * (h + 14), yB = bot + 14 - f.lidBot * (h + 14);
+  if (yB - yT < 18) {                                   // closed: a single curved line
+    const y = clamp((yT + yB) / 2, top + h * 0.35, top + h * 0.62), k = f.closedCurve;
+    c.beginPath(); c.moveTo(cx - w * 0.46, y - k * 5); c.quadraticCurveTo(cx, y + k * 24, cx + w * 0.46, y - k * 5);
+    c.lineWidth = 11; c.lineCap = 'round'; c.strokeStyle = `rgba(${rgb},${0.95 * f.bright})`; c.stroke();
+    return;
+  }
+  c.save();
+  const sl = f.slant * h * 0.16, yL = yT + side * sl, yR = yT - side * sl, bulge = f.lidBot * h * 0.55;
+  const x0 = cx - w * 0.8, x1 = cx + w * 0.8;
+  c.beginPath(); c.moveTo(x0, yL); c.quadraticCurveTo(cx, yT - h * 0.05, x1, yR);
+  c.lineTo(x1, yB + bulge * 0.5); c.quadraticCurveTo(cx, yB - bulge, x0, yB + bulge * 0.5); c.closePath(); c.clip();
+
+  rr(c, cx - w / 2, top, w, h, 80 * s);
+  const eg = c.createRadialGradient(cx - w * 0.12, cy - h * 0.22, 8, cx, cy, h * 0.66);
+  eg.addColorStop(0, `rgb(${f.col.map(v => Math.round(lerp(v, 255, 0.6))).join(',')})`); eg.addColorStop(1, `rgb(${rgb})`);
+  c.globalAlpha = f.bright; c.fillStyle = eg; c.fill(); c.globalAlpha = 1;
+
+  const pr = 41 * s * f.pupil, mx = Math.max(2, w / 2 - pr - 9), my = Math.max(2, h / 2 - pr - 9);
+  const px = cx + clamp(f.gx * 46 - side * f.verg, -mx, mx), py = cy - clamp(f.gy * 48, -my, my);
+  c.beginPath(); c.arc(px, py, pr + 13, 0, TAU); c.fillStyle = 'rgba(8,14,26,.16)'; c.fill();
+  c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fillStyle = '#070b14'; c.fill();
+  c.beginPath(); c.arc(px - pr * 0.36, py - pr * 0.4, pr * 0.3, 0, TAU); c.fillStyle = 'rgba(255,255,255,.95)'; c.fill();
+  c.beginPath(); c.arc(px + pr * 0.42, py + pr * 0.36, pr * 0.13, 0, TAU); c.fillStyle = 'rgba(255,255,255,.7)'; c.fill();
+  c.restore();
+}
+
+function drawFace(f) {
+  const c = fx, rgb = f.col.map(v => Math.round(v)).join(',');
+  c.clearRect(0, 0, FW, FH);
+  rr(c, 12, 12, FW - 24, FH - 24, 196);
+  const g = c.createLinearGradient(0, 0, 0, FH); g.addColorStop(0, '#0a101d'); g.addColorStop(1, '#152038');
+  c.fillStyle = g; c.fill();
+  c.save(); c.clip();
+  const gl = c.createRadialGradient(FW / 2 + f.gx * 30, 240, 20, FW / 2, 240, 470);
+  gl.addColorStop(0, `rgba(${rgb},${0.14 * f.bright})`); gl.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = gl; c.fillRect(0, 0, FW, FH);
+  if (f.blush > 0.02) for (const side of [-1, 1]) {
+    const bx = FW / 2 + side * 318 + f.gx * 18, by = 346 - f.gy * 12;
+    const b = c.createRadialGradient(bx, by, 4, bx, by, 60); b.addColorStop(0, `rgba(255,118,134,${0.5 * f.blush})`); b.addColorStop(1, 'rgba(255,118,134,0)');
+    c.save(); c.translate(bx, by); c.scale(1, 0.55); c.translate(-bx, -by); c.fillStyle = b; c.fillRect(bx - 70, by - 70, 140, 140); c.restore();
+  }
+  drawEye(c, -1, f, rgb); drawEye(c, 1, f, rgb);
+  const mx = FW / 2 + f.gx * 16, my = 402 - f.gy * 10;
+  c.lineCap = 'round';
+  if (f.mouthOpen > 0.12) {
+    c.beginPath(); c.ellipse(mx, my + 2, 15 + 9 * f.mouthOpen, 5 + 19 * f.mouthOpen, 0, 0, TAU);
+    c.fillStyle = `rgba(${rgb},${0.9 * f.bright})`; c.fill();
+  } else {
+    const mw = 30 + 22 * Math.max(0, f.smile);
+    c.beginPath(); c.moveTo(mx - mw, my - f.smile * 6);
+    c.quadraticCurveTo(mx + f.wry * 16, my + f.smile * 30, mx + mw, my - f.smile * 6 - f.wry * 8);
+    c.lineWidth = 10; c.strokeStyle = `rgba(${rgb},${0.9 * f.bright})`; c.stroke();
+  }
+  const sh = c.createLinearGradient(0, 0, FW * 0.5, FH);
+  sh.addColorStop(0, 'rgba(255,255,255,.11)'); sh.addColorStop(0.34, 'rgba(255,255,255,.035)'); sh.addColorStop(0.345, 'rgba(255,255,255,0)');
+  c.fillStyle = sh; c.fillRect(0, 0, FW, FH);
+  c.restore();
+  rr(c, 12, 12, FW - 24, FH - 24, 196); c.lineWidth = 14; c.strokeStyle = '#04070d'; c.stroke();
+  rr(c, 21, 21, FW - 42, FH - 42, 188); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.13)'; c.stroke();
+}
+
+/* ---------- the body: a small ceramic bot built from simple shapes ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
+
+scene.add(new THREE.HemisphereLight(lin(0xd6e4ff), lin(0x26324e), 0.7));
+const keyLight = new THREE.DirectionalLight(lin(0xfff1de), 0.72); keyLight.position.set(3.5, 5, 6); scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(lin(0x7fb0ff), 1.1); rimLight.position.set(-5, 3, -4); scene.add(rimLight);
+const fillLight = new THREE.DirectionalLight(lin(0xffffff), 0.22); fillLight.position.set(-4, -1, 5); scene.add(fillLight);
+
+const shellMat = new THREE.MeshPhysicalMaterial({ color: lin(0xece6dc), roughness: 0.4, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.22 });
+const darkMat = new THREE.MeshStandardMaterial({ color: lin(0x2a3348), roughness: 0.5, metalness: 0.25 });
+const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+const rig = new THREE.Group(); scene.add(rig);
+
+const profile = [];
+for (let i = 0; i <= 36; i++) { const t = i / 36; profile.push(new THREE.Vector2(Math.pow(Math.sin(Math.PI * Math.pow(t, 0.82)), 0.62) + 1e-4, lerp(-0.95, 0.95, t))); }
+const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 56), shellMat); body.position.y = -1.9; body.scale.set(0.86, 0.84, 0.78); rig.add(body);
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.44, 28), darkMat); neck.position.y = -1.08; rig.add(neck);
+const chestRing = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 16), darkMat); chestRing.scale.z = 0.35; chestRing.position.set(0, -1.67, 0.672); rig.add(chestRing);
+const chest = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), glowMat); chest.scale.z = 0.5; chest.position.set(0, -1.67, 0.69); rig.add(chest);
+
+function makeArm(side) {
+  const pivot = new THREE.Group(); pivot.position.set(side * 0.69, -1.54, 0.02);
+  const arm = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), shellMat); arm.scale.set(0.15, 0.38, 0.18); arm.position.y = -0.33; pivot.add(arm);
+  rig.add(pivot); return pivot;
+}
+const armL = makeArm(-1), armR = makeArm(1);
+
+const head = new THREE.Group(); head.rotation.order = 'YXZ'; head.position.y = -0.95; rig.add(head);
+const skull = new THREE.Group(); skull.position.y = 0.95; skull.scale.set(1.14, 0.98, 1); head.add(skull);
+skull.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), shellMat));
+const faceTex = new THREE.CanvasTexture(faceCv); faceTex.encoding = THREE.sRGBEncoding; faceTex.generateMipmaps = false; faceTex.minFilter = THREE.LinearFilter;
+const VW = 1.85, VH = 1.0, VC = 0.12;                 // visor width, height and drop below the head's midline, in radians
+const visor = new THREE.Mesh(
+  new THREE.SphereGeometry(1.012, 48, 24, Math.PI / 2 - VW / 2, VW, Math.PI / 2 + VC - VH / 2, VH),
+  new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false }));
+skull.add(visor);
+
+function makeEar(side) {
+  const root = new THREE.Group(); root.position.set(side * 1.03, 0.95 + 0.4, -0.04);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.16, 28), darkMat); hub.rotation.z = Math.PI / 2; root.add(hub);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 20), glowMat); lamp.rotation.z = Math.PI / 2; lamp.position.x = side * 0.085; root.add(lamp);
+  const pivot = new THREE.Group(); pivot.position.x = side * 0.05; root.add(pivot);
+  const fin = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), shellMat); fin.scale.set(0.075, 0.38, 0.2); fin.position.y = 0.42; pivot.add(fin);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), glowMat); tip.position.y = 0.8; pivot.add(tip);
+  head.add(root); return pivot;
+}
+const earL = makeEar(-1), earR = makeEar(1);
+
+const floorCv = document.createElement('canvas'); floorCv.width = floorCv.height = 256;
+{ const c = floorCv.getContext('2d'), g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(2,5,12,.75)'); g.addColorStop(0.36, 'rgba(2,5,12,.3)'); g.addColorStop(0.42, 'rgba(150,180,255,.09)'); g.addColorStop(1, 'rgba(150,180,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(floorCv), transparent: true, depthWrite: false }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -2.71; scene.add(floor);
+
+let W = 1, H = 1, pitch0 = 0;
+function fit() {
+  W = stage.clientWidth || window.innerWidth; H = stage.clientHeight || window.innerHeight;
+  renderer.setSize(W, H, false);
+  const asp = W / H, th = Math.tan(15 * Math.PI / 180);
+  const d = Math.max((3.3 / 0.92) / (2 * th * asp), 5.3 / (2 * th)), tall = 2 * th * d;
+  const ty = asp < 1 ? -0.76 - 0.035 * tall : -0.72;
+  camera.aspect = asp; camera.position.set(0, ty, d); camera.lookAt(0, ty, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  pitch0 = Math.atan2(ty, d);                         // looking "at you" means looking at the virtual camera
+}
+window.addEventListener('resize', fit); fit();
+
+/* ---------- perception: who is in view (camera faces, or fingers in practice) ---------- */
+const P = { mode: 'off', tracks: [], nextId: 1, lastIngest: 0, need: 3, keep: 0.5, detector: null, loading: false, asking: false,
+  stream: null, rear: false, devices: [], deviceId: null, vt: -1, lastDet: 0 };
+
+function ingest(dets, now) {
+  const dt = Math.max(1e-3, now - P.lastIngest); P.lastIngest = now;
+  const free = new Set(P.tracks);
+  dets.sort((a, b) => b.w - a.w);
+  for (const d of dets) {
+    let best = null, bd = Infinity;
+    for (const k of free) {
+      const dist = Math.hypot(d.x - k.x, d.y - k.y);
+      if (dist < 0.6 * (k.w + d.w) + 0.05 && dist < bd) { bd = dist; best = k; }
+    }
+    if (best) {
+      const k = best; free.delete(k);
+      const a = clamp(0.35 + Math.hypot(d.yaw - k.yaw, d.pitch - k.pitch) * 6, 0.35, 0.9);   // steady when still, quick when moving
+      const ny = lerp(k.yaw, d.yaw, a), np = lerp(k.pitch, d.pitch, a);
+      k.vyaw = lerp(k.vyaw, (ny - k.yaw) / dt, 0.35); k.vpitch = lerp(k.vpitch, (np - k.pitch) / dt, 0.35);
+      k.yaw = ny; k.pitch = np; k.x = lerp(k.x, d.x, 0.6); k.y = lerp(k.y, d.y, 0.6);
+      k.w = lerp(k.w, d.w, 0.4); k.h = lerp(k.h, d.h, 0.4); k.dist = lerp(k.dist, d.dist, 0.3);
+      k.offs = d.offs; k.last = now; k.hits++;
+      if (k.hits >= P.need) k.ok = true;
+    } else {
+      P.tracks.push({ id: P.nextId++, x: d.x, y: d.y, w: d.w, h: d.h, yaw: d.yaw, pitch: d.pitch, dist: d.dist, vyaw: 0, vpitch: 0,
+        offs: d.offs, born: now, last: now, hits: 1, ok: P.need <= 1, greeted: false });
+    }
+  }
+  P.tracks = P.tracks.filter(k => now - k.last < P.keep);
+}
+
+/* camera faces -> directions for Ollo to look in */
+function faces(res) {
+  const vw = cam.videoWidth, vh = cam.videoHeight; if (!vw || !vh) return [];
+  const asp = vw / vh, LONG = 0.62;                   // tangent of half the camera's wider viewing angle (about 64 degrees in total)
+  const tx = asp >= 1 ? LONG : LONG * asp, ty = asp >= 1 ? LONG / asp : LONG, mir = P.rear ? -1 : 1;
+  // the camera sits a little above the screen, so a face straight ahead shows up low in the picture: lift the gaze to compensate
+  const ang = (nx, ny, dist) => ({ yaw: Math.atan((0.5 - nx) * 2 * tx) * mir * 1.25, pitch: (Math.atan((0.5 - ny) * 2 * ty) + Math.atan(0.075 / dist)) * 1.15 });
+  return (res.detections || []).map(d => {
+    const b = d.boundingBox, kp = d.keypoints || [];
+    const w = b.width / vw, h = b.height / vh, x = (b.originX + b.width / 2) / vw, y = (b.originY + b.height / 2) / vh;
+    const dist = clamp(0.16 / (w * 2 * tx), 0.18, 6); // a face is about 16 cm wide: its size in the picture gives the distance in metres
+    const has = kp.length >= 4;
+    const a = has ? ang((kp[0].x + kp[1].x) / 2, (kp[0].y + kp[1].y) / 2, dist) : ang(x, y - h * 0.12, dist);
+    const offs = has ? [kp[0], kp[1], kp[3]].map(p => { const q = ang(p.x, p.y, dist); return { yaw: q.yaw - a.yaw, pitch: q.pitch - a.pitch }; }) : null;
+    return { x, y, w, h, yaw: a.yaw, pitch: a.pitch, dist, offs };
+  });
+}
+
+const fingers = new Map(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function fingerDets() {
+  const out = [];
+  for (const f of fingers.values()) {
+    ndc.set(f.x / W * 2 - 1, -(f.y / H * 2 - 1)); ray.setFromCamera(ndc, camera);
+    const o = ray.ray.origin, v = ray.ray.direction, t = (1.8 - o.z) / v.z;
+    out.push({ x: f.x / W, y: f.y / H, w: 0.24, h: 0.3, yaw: Math.atan2(o.x + v.x * t, 1.8), pitch: Math.atan2(o.y + v.y * t, 1.8) - pitch0, dist: 0.7, offs: null });
+  }
+  return out;
+}
+const setFinger = e => fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+stage.addEventListener('pointerdown', e => { if (P.mode !== 'practice') return; try { stage.setPointerCapture(e.pointerId); } catch (err) {} setFinger(e); });
+stage.addEventListener('pointermove', e => { if (P.mode === 'practice' && (e.pointerType === 'mouse' || fingers.has(e.pointerId))) setFinger(e); });
+stage.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') fingers.delete(e.pointerId); });
+stage.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
+stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') fingers.delete(e.pointerId); });
+
+const marks = $('marks'), markEls = [];
+function drawMarks() {
+  const live = P.mode === 'practice' ? P.tracks : [];
+  while (markEls.length < live.length) { const el = document.createElement('div'); el.className = 'mark'; marks.appendChild(el); markEls.push(el); }
+  markEls.forEach((el, i) => {
+    const k = live[i]; el.hidden = !k; if (!k) return;
+    el.style.left = k.x * W + 'px'; el.style.top = k.y * H + 'px'; el.classList.toggle('on', k === B.target);
+  });
+}
+
+/* ---------- the camera and the face finder ---------- */
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+
+async function loadDetector() {
+  if (P.detector) return;
+  P.loading = true;
+  try {
+    const mp = await import(MP + '/vision_bundle.mjs');
+    const files = await mp.FilesetResolver.forVisionTasks(MP + '/wasm');
+    P.detector = await mp.FaceDetector.createFromOptions(files, {
+      baseOptions: { modelAssetPath: FACE_MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', minDetectionConfidence: 0.5, minSuppressionThreshold: 0.3 });
+  } finally { P.loading = false; }
+}
+
+function closeCamera() {
+  if (P.stream) P.stream.getTracks().forEach(t => t.stop());
+  P.stream = null; cam.srcObject = null; sees.hidden = true;
+}
+
+async function openCamera(deviceId) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('no camera access'), { name: 'NoCameraApi' });
+  const video = Object.assign(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' }, { width: { ideal: 640 }, height: { ideal: 480 } });
+  P.asking = true;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video, audio: false }); } finally { P.asking = false; }
+  closeCamera(); P.stream = stream; cam.srcObject = stream;
+  await cam.play();
+  const track = stream.getVideoTracks()[0], set = track.getSettings ? track.getSettings() : {};
+  P.deviceId = set.deviceId || deviceId || null; P.rear = set.facingMode === 'environment';
+  cam.style.transform = P.rear ? 'none' : 'scaleX(-1)';
+  shapeView();
+  sees.hidden = $('viewBtn').getAttribute('aria-pressed') !== 'true';
+  try { P.devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (err) { P.devices = []; }
+  $('switchBtn').hidden = P.devices.length < 2; $('viewBtn').hidden = false;
+}
+
+function shapeView() { if (cam.videoWidth) sees.style.aspectRatio = cam.videoWidth + ' / ' + cam.videoHeight; }
+cam.addEventListener('resize', shapeView);
+const octx = overlay.getContext('2d');
+function drawOverlay() {
+  const r = sees.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
+  octx.clearRect(0, 0, w, h);
+  for (const k of P.tracks) {
+    if (!k.ok) continue;
+    const mine = k === B.target, bw = k.w * w, bh = k.h * h, cx = (P.rear ? k.x : 1 - k.x) * w, cy = k.y * h;
+    octx.lineWidth = (mine ? 3 : 1.5) * dpr;
+    octx.strokeStyle = mine ? `rgb(${look.col.map(v => Math.round(v)).join(',')})` : 'rgba(255,255,255,.6)';
+    rr(octx, cx - bw / 2, cy - bh / 2, bw, bh, Math.min(bw, bh) * 0.25); octx.stroke();
+  }
+}
+
+function pump(ms, now) {
+  if (!P.detector || cam.readyState < 2 || cam.currentTime === P.vt || ms - P.lastDet < 33) return;
+  P.vt = cam.currentTime; P.lastDet = ms;
+  let res; try { res = P.detector.detectForVideo(cam, ms); } catch (err) { console.warn(err); return; }
+  ingest(faces(res), now);
+  if (!sees.hidden) drawOverlay();
+}
+
+/* ---------- small sounds, off until asked for ---------- */
+const sound = { on: false, ctx: null,
+  ready() {
+    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (err) {} }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  },
+  play(notes) {
+    if (!this.on || !this.ctx) return;
+    const t0 = this.ctx.currentTime + 0.01;
+    notes.forEach(([f0, f1, d], i) => {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = t0 + i * 0.11;
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d + 0.02);
+    });
+  },
+  hello() { this.play([[620, 880, 0.09], [880, 1240, 0.12]]); },
+  gone() { this.play([[560, 420, 0.14], [420, 330, 0.16]]); },
+  wake() { this.play([[440, 660, 0.1], [660, 880, 0.1], [880, 1320, 0.14]]); },
+  sleep() { this.play([[660, 440, 0.14], [440, 300, 0.2]]); } };
+
+/* ---------- attention: what Ollo decides to do with what it sees ---------- */
+const B = { state: 'asleep', t: 0, target: null, focus: 0, msg: 'Oh, hello', glance: null, nextGlance: 0, rival: null, rivalT: 0,
+  micro: { yaw: 0, pitch: 0, next: 0 }, scan: { phase: 0, yaw: 0, pitch: 0, next: 0 }, lost: { yaw: 0, pitch: 0, dir: 0 } };
+const tg = { headYaw: 0, headPitch: -0.24, headRoll: 0, gazeYaw: 0, gazePitch: -0.3, lean: 0, lidTop: 1, lidBot: 0, slant: 0, scale: 1, pupil: 1,
+  smile: 0.15, wry: 0, mouthOpen: 0, blush: 0, earL: 2.55, earR: 2.7, earFL: 0, earFR: 0, bright: 0.7, closedCurve: 1, sway: 0.5, col: COL.sleep, dist: 1.2 };
+const sp = { headYaw: new Spring(6.5, 0.8), headPitch: new Spring(6.5, 0.85, -0.24), headRoll: new Spring(5, 0.6), gazeYaw: new Spring(30, 0.9), gazePitch: new Spring(30, 0.9, -0.3),
+  lean: new Spring(6, 0.55), scale: new Spring(18, 0.4, 1), earL: new Spring(13, 0.3, 2.55), earR: new Spring(13, 0.3, 2.7), earFL: new Spring(10, 0.4), earFR: new Spring(10, 0.4),
+  armL: new Spring(11, 0.55, -0.12), armR: new Spring(11, 0.55, 0.12) };
+const look = { lidTop: 1, lidBot: 0, slant: 0, pupil: 1, smile: 0.15, wry: 0, mouthOpen: 0, blush: 0, bright: 0.7, closedCurve: 1, sway: 0.5, verg: 4, col: COL.sleep.slice() };
+const blink = { t: -1, next: 3, twice: false }, wave = { t0: -99, side: 1 };
+
+function setState(s) { B.state = s; B.t = 0; }
+const alive = (k, now) => !!k && now - k.last < 0.45 && P.tracks.includes(k);
+const score = k => clamp(k.w / 0.3, 0, 1.5) + 0.25 * (1 - Math.min(1, Math.hypot(k.x - 0.5, k.y - 0.5) * 1.6)) + Math.min(0.15, Math.hypot(k.vyaw, k.vpitch) * 0.08);
+const pickBest = list => list.reduce((a, b) => (score(b) > score(a) ? b : a));
+
+function acquire(k, now, msg) {
+  const first = !k.greeted;
+  B.target = k; B.msg = msg; B.focus = first ? 0 : Math.min(B.focus, 0.3); B.glance = null; B.rival = null;
+  B.nextGlance = now + rand(2.5, 5); B.micro.next = 0; k.greeted = true;
+  sp.scale.v += 3.2; sp.earL.v -= 9; sp.earR.v -= 9; sp.lean.v -= 1.6;
+  if (first && !calm && now - wave.t0 > 20) { wave.t0 = now; wave.side = k.yaw < -0.1 ? -1 : 1; }
+  sound.hello(); setState('noticing');
+}
+function lose(now) {
+  const k = B.target;
+  B.lost = { yaw: k ? k.yaw : 0, pitch: k ? k.pitch : 0, dir: !k ? 0 : Math.abs(k.vyaw) > 0.25 ? Math.sign(k.vyaw) : Math.abs(k.yaw) > 0.2 ? Math.sign(k.yaw) : 0 };
+  B.target = null; B.glance = null; sound.gone(); setState('lost');
+}
+
+function think(dt, now) {
+  B.t += dt;
+  const T = tg, people = P.tracks.filter(k => k.ok);
+  T.headRoll = 0; T.lean = 0; T.wry = 0; T.mouthOpen = 0; T.blush = 0; T.slant = 0; T.scale = 1; T.pupil = 1; T.bright = 1; T.closedCurve = -0.3;
+  T.sway = 1; T.lidBot = 0; T.lidTop = 0.04; T.smile = 0.1; T.earFL = T.earFR = 0; T.earL = T.earR = 0.5; T.col = COL.seek; T.dist = 1.2;
+  const prevYaw = T.gazeYaw;
+
+  switch (B.state) {
+    case 'asleep':
+      T.headYaw = 0; T.headPitch = -0.24; T.headRoll = 0.07; T.gazeYaw = 0; T.gazePitch = -0.3;
+      T.lidTop = 1; T.closedCurve = 1; T.bright = 0.7; T.earL = 2.55; T.earR = 2.7; T.smile = 0.15; T.col = COL.sleep; T.sway = 0.5;
+      break;
+
+    case 'waking': {
+      const t = B.t;
+      T.lidTop = t < 0.3 ? 0.6 : t < 0.48 ? 0.97 : 0.04;
+      T.headPitch = lerp(-0.24, 0.06, smooth(0, 0.8, t)); T.headYaw = 0; T.gazeYaw = 0; T.gazePitch = T.headPitch;
+      T.earL = T.earR = 0.2; T.mouthOpen = t > 0.5 && t < 1 ? 0.7 : 0; T.scale = t > 0.5 ? 1.06 : 1;
+      if (t > 1.3) setState('searching');
+      break;
+    }
+
+    case 'searching': {
+      if (people.length) { acquire(pickBest(people), now, 'Oh, hello'); break; }
+      const bored = smooth(22, 45, B.t), sc = B.scan;
+      sc.phase += dt * TAU / lerp(7.5, 12, bored);
+      if (now > sc.next) { sc.yaw = rand(-0.3, 0.3); sc.pitch = rand(-0.14, 0.2); sc.next = now + rand(0.7, 1.9); }
+      T.headYaw = 0.5 * Math.sin(sc.phase); T.headPitch = 0.05 + 0.07 * Math.sin(sc.phase * 0.63 + 1);
+      T.gazeYaw = T.headYaw * 1.35 + sc.yaw; T.gazePitch = T.headPitch + sc.pitch;
+      T.earFL = 0.3 * Math.sin(now * 1.7); T.earFR = 0.3 * Math.sin(now * 1.7 + 2.1);          // ears turn like little dishes
+      T.earL = T.earR = 0.5 + 0.45 * bored; T.lidTop = 0.04 + 0.3 * bored; T.smile = 0.1 - 0.4 * bored; T.pupil = 0.95;
+      break;
+    }
+
+    case 'noticing': {
+      const k = B.target;
+      if (!alive(k, now)) { lose(now); break; }
+      T.gazeYaw = k.yaw; T.gazePitch = k.pitch; T.headYaw = k.yaw * 0.62; T.headPitch = k.pitch * 0.62;
+      T.scale = 1.14; T.pupil = 1.25; T.mouthOpen = B.t < 0.4 ? 0.8 : 0; T.smile = 0.6; T.earL = T.earR = 0.12; T.earFL = T.earFR = 0.35;
+      T.lidTop = 0; T.col = COL.lock; T.lean = -0.1; T.dist = k.dist;
+      if (B.t > 0.6) setState('focused');
+      break;
+    }
+
+    case 'focused': {
+      const k = B.target;
+      if (!alive(k, now)) {
+        const rest = people.filter(p => p !== k);
+        if (rest.length) acquire(pickBest(rest), now, 'Now watching someone else'); else lose(now);
+        break;
+      }
+      B.focus = Math.min(1, B.focus + dt / 2.6);
+      const best = pickBest(people);                                                         // stay loyal unless someone is clearly closer for a while
+      if (best !== k && score(best) > score(k) + 0.22) {
+        if (B.rival !== best) { B.rival = best; B.rivalT = 0; }
+        B.rivalT += dt;
+        if (B.rivalT > 0.8) { acquire(best, now, 'Now watching someone else'); break; }
+      } else B.rival = null;
+      const rest = people.filter(p => p !== k);
+      if (B.glance && (now > B.glance.until || !alive(B.glance.k, now))) { B.glance = null; B.nextGlance = now + rand(3.5, 7.5); }
+      if (!B.glance && rest.length) {                                                        // a quick look at the others, then back
+        const fresh = rest.find(p => !p.greeted);
+        if (fresh || now > B.nextGlance) { const g = fresh || rest[Math.floor(Math.random() * rest.length)]; g.greeted = true; B.glance = { k: g, until: now + rand(0.55, 0.9) }; }
+      }
+      const m = B.micro;                                                                     // eyes wander between your eyes and mouth
+      if (now > m.next) {
+        const o = k.offs && Math.random() < 0.6 ? k.offs[Math.floor(Math.random() * k.offs.length)] : null;
+        m.yaw = o ? o.yaw : 0; m.pitch = o ? o.pitch : 0; m.next = now + rand(0.6, 1.5) * (1 + B.focus * 0.6);
+      }
+      const g = B.glance ? B.glance.k : k, near = smooth(0.5, 0.26, k.dist);
+      T.gazeYaw = g.yaw + (B.glance ? 0 : m.yaw); T.gazePitch = g.pitch + (B.glance ? 0 : m.pitch);
+      T.headYaw = k.yaw * 0.62 + (B.glance ? (g.yaw - k.yaw) * 0.15 : 0); T.headPitch = k.pitch * 0.62;
+      T.lean = 0.26 * B.focus - 0.5 * near;
+      T.lidBot = 0.14 + 0.12 * B.focus; T.lidTop = 0.03 + 0.05 * B.focus - 0.03 * near; T.slant = 0.1 * B.focus;
+      T.scale = 1 + 0.1 * near; T.pupil = 1.1 + 0.1 * near; T.smile = 0.55 + 0.4 * B.focus;
+      T.earL = T.earR = 0.26; T.earFL = T.earFR = 0.22 + 0.1 * Math.sin(now * 0.9);
+      T.blush = B.focus > 0.7 ? smooth(0.6, 0.35, k.dist) : 0;
+      T.sway = 1 - 0.75 * B.focus; T.col = COL.lock; T.dist = k.dist;
+      break;
+    }
+
+    case 'lost': {
+      if (people.length) {
+        if (B.t < 0.6) { B.target = pickBest(people); B.target.greeted = true; setState('focused'); } else acquire(pickBest(people), now, 'There you are');
+        break;
+      }
+      B.focus = Math.max(0, B.focus - dt * 1.5);
+      const L = B.lost, hold = B.t < 0.5, ex = clamp(L.yaw + (hold ? 0 : L.dir * 0.4), -0.8, 0.8);
+      T.gazeYaw = ex; T.gazePitch = L.pitch * (hold ? 1 : 0.6); T.headYaw = ex * (hold ? 0.62 : 0.75); T.headPitch = T.gazePitch * 0.6;
+      T.headRoll = hold ? 0 : (L.dir || 1) * -0.16;
+      T.scale = hold ? 1.08 : 1; T.smile = -0.35; T.wry = 1; T.earL = 0.3; T.earR = 2.3; T.lidTop = 0.02; T.col = COL.lost; T.pupil = 1.05;
+      if (B.t > 2.6) {
+        const a = Math.asin(clamp(sp.headYaw.x / 0.5, -1, 1));
+        B.scan.phase = L.dir < 0 ? Math.PI - a : a; setState('searching');
+      }
+      break;
+    }
+  }
+  if (B.state !== 'focused' && B.state !== 'noticing' && B.state !== 'lost') B.focus = Math.max(0, B.focus - dt * 1.5);
+  if (Math.abs(T.gazeYaw - prevYaw) > 0.4 && B.state !== 'noticing' && blink.t < 0) blink.next = now;   // people blink on big gaze jumps; so does Ollo
+}
+
+/* ---------- motion: move the body and redraw the face ---------- */
+function blinkAmount(dt, now) {
+  if (blink.t < 0) { if (now < blink.next || B.state === 'asleep' || B.state === 'waking') return 0; blink.t = 0; }
+  const t = (blink.t += dt);
+  if (t < 0.07) return t / 0.07;
+  if (t < 0.1) return 1;
+  if (t < 0.22) return 1 - (t - 0.1) / 0.12;
+  const again = !blink.twice && Math.random() < 0.15;
+  blink.twice = again; blink.t = -1; blink.next = now + (again ? 0.1 : rand(2.4, 5.5) * (1 + 0.7 * B.focus));
+  return 0;
+}
+
+function animate(dt, now) {
+  const idle = (calm ? 0.3 : 1) * look.sway;
+  sp.gazeYaw.t = tg.gazeYaw; sp.gazePitch.t = tg.gazePitch;
+  sp.headYaw.t = tg.headYaw + 0.03 * idle * Math.sin(now * 0.43);
+  sp.headPitch.t = tg.headPitch + 0.02 * idle * Math.sin(now * 0.57 + 1);
+  sp.headRoll.t = tg.headRoll + 0.025 * idle * Math.sin(now * 0.31 + 2);
+  sp.lean.t = tg.lean; sp.scale.t = tg.scale;
+  const yawVel = sp.headYaw.v, pitchVel = sp.headPitch.v;                                   // ears trail behind fast head turns
+  sp.earL.t = tg.earL + clamp(yawVel * 0.07, -0.35, 0.35); sp.earR.t = tg.earR - clamp(yawVel * 0.07, -0.35, 0.35);
+  sp.earFL.t = tg.earFL - clamp(pitchVel * 0.06, -0.3, 0.3); sp.earFR.t = tg.earFR - clamp(pitchVel * 0.06, -0.3, 0.3);
+  const wt = now - wave.t0, waving = wt >= 0 && wt < 1.5, hang = B.state === 'asleep' ? 0.12 : 0.2 + 0.03 * Math.sin(now * 1.6);
+  sp.armR.t = waving && wave.side > 0 ? 2.5 + 0.4 * Math.sin(wt * TAU * 3) : hang;
+  sp.armL.t = waving && wave.side < 0 ? -(2.5 + 0.4 * Math.sin(wt * TAU * 3)) : -hang;
+  for (const k in sp) sp[k].step(dt);
+
+  for (const k of ['lidBot', 'slant', 'pupil', 'smile', 'wry', 'mouthOpen', 'blush', 'bright', 'closedCurve', 'sway']) look[k] += (tg[k] - look[k]) * ease(12, dt);
+  look.lidTop += (tg.lidTop - look.lidTop) * ease(20, dt);
+  look.verg += (clamp(7 / Math.max(0.25, tg.dist), 0, 26) - look.verg) * ease(8, dt);
+  for (let i = 0; i < 3; i++) look.col[i] += (tg.col[i] - look.col[i]) * ease(7, dt);
+
+  const hy = sp.headYaw.x, hp = sp.headPitch.x;
+  const breath = B.state === 'asleep' ? 0.035 * Math.sin(now * 0.9) : 0.018 * Math.sin(now * 1.6);
+  rig.position.set(0, breath, sp.lean.x); rig.rotation.x = sp.lean.x * 0.1; rig.rotation.y = hy * 0.16;
+  body.scale.y = 0.84 * (1 + breath * 0.5);
+  head.rotation.y = hy * 0.84; head.rotation.x = -(hp + pitch0); head.rotation.z = sp.headRoll.x;
+  earL.rotation.z = sp.earL.x; earL.rotation.x = sp.earFL.x; earR.rotation.z = -sp.earR.x; earR.rotation.x = sp.earFR.x;
+  armL.rotation.z = sp.armL.x; armR.rotation.z = sp.armR.x;
+  glowMat.color.setRGB(look.col[0] / 255, look.col[1] / 255, look.col[2] / 255).convertSRGBToLinear().multiplyScalar(look.bright);
+
+  const b = blinkAmount(dt, now);
+  drawFace({ gx: clamp((sp.gazeYaw.x - hy) / 0.5, -1, 1), gy: clamp((sp.gazePitch.x - hp) / 0.38, -1, 1), verg: look.verg,
+    lidTop: lerp(look.lidTop, 1.05 - look.lidBot, b), lidBot: look.lidBot, slant: look.slant, scale: sp.scale.x, pupil: look.pupil, col: look.col,
+    bright: look.bright, smile: look.smile, wry: look.wry, mouthOpen: look.mouthOpen, blush: look.blush, closedCurve: look.closedCurve });
+  faceTex.needsUpdate = true;
+}
+
+/* ---------- readouts ---------- */
+let shown = '';
+function hud() {
+  const n = P.tracks.filter(k => k.ok).length, count = n + (n === 1 ? ' person' : ' people') + ' in view.';
+  const wait = P.asking ? 'Waiting for permission to use the camera.' : P.loading ? 'Loading the part that finds faces.' : '';
+  let headline, sub;
+  switch (B.state) {
+    case 'asleep': headline = 'Asleep'; sub = wait || 'Wake Ollo and it will look for people.'; break;
+    case 'waking': headline = 'Waking up'; sub = wait || 'Opening its eyes.'; break;
+    case 'searching': headline = B.t < 22 ? 'Looking for someone' : 'Still looking';
+      sub = wait || (P.mode === 'practice' ? 'Touch and drag. Your finger is the person.' : 'No one in view yet.'); break;
+    case 'noticing': headline = B.msg; sub = count; break;
+    case 'focused': headline = B.glance ? 'Glancing at someone else' : n > 1 ? 'Focused on one person' : 'Focused on you';
+      sub = n > 1 ? count + ' Staying with one of them.' : count; break;
+    default: headline = 'Where did you go?'; sub = 'Lost sight of you. Checking where you went.';
+  }
+  const pct = Math.round(B.focus * 100), key = headline + '|' + sub + '|' + pct;
+  if (key === shown) return; shown = key;
+  stateText.textContent = headline; subText.textContent = sub; meterFill.style.width = pct + '%'; meterNum.textContent = pct + '%';
+}
+
+/* ---------- controls ---------- */
+function explain(err) {
+  const name = err && err.name;
+  const why = name === 'NotFoundError' || name === 'OverconstrainedError' ? 'No camera was found on this device.'
+    : name === 'NotAllowedError' || name === 'SecurityError' || name === 'NoCameraApi'
+      ? 'The camera is not available here. Inside the Claude app that is expected: its viewer blocks cameras. To use the camera, open this page in a browser such as Chrome.'
+      : name === 'NotReadableError' ? 'The camera is busy in another app. Close that app and try again.'
+        : 'The part that finds faces could not load. Check the internet connection and try again.';
+  return why + ' For now, touch and drag: Ollo treats your finger as a person.';
+}
+
+function goLive(mode) {
+  P.mode = mode; P.tracks = []; fingers.clear(); P.need = mode === 'camera' ? 3 : 1; P.keep = mode === 'camera' ? 0.5 : 0.12;
+  startPanel.hidden = true; livePanel.hidden = false;
+  if (B.state === 'asleep') { setState('waking'); sound.wake(); }
+}
+
+wakeBtn.onclick = async () => {
+  sound.ready(); notice.hidden = true; wakeBtn.disabled = true; wakeBtn.textContent = 'Waking Ollo…';
+  try {
+    await openCamera();
+    goLive('camera');
+    await loadDetector();
+  } catch (err) {
+    console.warn(err); closeCamera(); goLive('practice'); tell(explain(err));
+  } finally { wakeBtn.disabled = false; wakeBtn.textContent = 'Wake Ollo with the camera'; }
+};
+$('practiceBtn').onclick = () => {
+  sound.ready(); goLive('practice');
+  tell('Touch and drag anywhere. Ollo treats your finger as a person. Use two fingers to be two people.');
+};
+$('sleepBtn').onclick = () => {
+  closeCamera(); P.mode = 'off'; P.tracks = []; fingers.clear(); B.target = null; B.glance = null; drawMarks();
+  livePanel.hidden = true; startPanel.hidden = false; $('switchBtn').hidden = true; $('viewBtn').hidden = true; notice.hidden = true;
+  sound.sleep(); setState('asleep');
+};
+$('switchBtn').onclick = async () => {
+  const i = (P.devices.findIndex(d => d.deviceId === P.deviceId) + 1) % P.devices.length;
+  try { await openCamera(P.devices[i].deviceId); P.tracks = []; } catch (err) { console.warn(err); tell('That camera could not be opened. Still using the previous one if it is free.'); }
+};
+$('viewBtn').onclick = e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(on)); sees.hidden = !on || !P.stream;
+};
+$('soundBtn').onclick = e => {
+  sound.on = !sound.on; e.currentTarget.setAttribute('aria-pressed', String(sound.on));
+  if (sound.on) { sound.ready(); sound.hello(); }
+};
+
+/* ---------- the loop ---------- */
+let last = performance.now(), tintShown = '';
+function frame(ms) {
+  requestAnimationFrame(frame);
+  const now = ms / 1000, dt = clamp((ms - last) / 1000, 0.001, 0.05); last = ms;
+  if (P.mode === 'camera') pump(ms, now);
+  else if (P.mode === 'practice') { ingest(fingerDets(), now); drawMarks(); }
+  think(dt, now); animate(dt, now);
+  renderer.render(scene, camera);
+  const tint = `rgb(${look.col.map(v => Math.round(v)).join(',')})`;
+  if (tint !== tintShown) { tintShown = tint; document.documentElement.style.setProperty('--state', tint); }
+  hud();
+}
+window.ollo = { brain: B, senses: P, fingers };
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
