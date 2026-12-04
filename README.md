@@ -18,6 +18,10 @@ Press **Build your own companion** to change looks (body, face, colours), moveme
 
 Each companion has a short share code; opening the page with `#code` at the end of the address loads that companion.
 
+### Reads your face
+
+With the camera on, Ollo reads the face it is focused on: smile, open mouth, raised eyebrows, frown, blinks, head tilt and whether you are looking at it. Two personality sliders set how it responds: **Copies your expressions** (it smiles back, widens its eyes, tilts its head, blinks back) and **Catches your mood** (your smile raises its happiness, a frown lowers it). When you look away, it looks where you look.
+
 ### Talk to it
 
 The **Talk** tab sends messages to Claude, which answers in the companion's personality with a mood that shows on its face. Speaking, spoken answers and chat only work when the page is open inside Claude; on other sites everything else still works.

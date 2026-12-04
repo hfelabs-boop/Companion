@@ -190,6 +190,14 @@ body.building .bubble{bottom:28px}
         <span>Happiness</span><b><i id="nowHappy"></i></b><span class="v" id="nowHappyV">0%</span>
         <span>Attention</span><b><i id="nowFocus"></i></b><span class="v" id="nowFocusV">0%</span>
       </div>
+      <span class="lab" style="margin-top:14px">Your face, as Ollo reads it</span>
+      <div class="now" id="youBox">
+        <span>Smile</span><b><i id="ySmile"></i></b><span class="v" id="ySmileV">–</span>
+        <span>Mouth open</span><b><i id="yOpen"></i></b><span class="v" id="yOpenV">–</span>
+        <span>Eyebrows up</span><b><i id="yBrows"></i></b><span class="v" id="yBrowsV">–</span>
+        <span>Frown</span><b><i id="yFrown"></i></b><span class="v" id="yFrownV">–</span>
+      </div>
+      <p class="note" id="youNote">Needs the camera. In the Claude app the camera is blocked, so open the page on your own site.</p>
       <p class="feel" id="feel">Asleep</p>
       <ol class="log" id="log"><li>Nothing has happened yet.</li></ol>
     </div>
@@ -321,6 +329,9 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
   sl('loyal', 'mind', 'With several people', 'Looks at everyone', 'Stays with one', 0.5),
   sl('missing', 'mind', 'When you leave', 'Shrugs it off', 'Misses you', 0.47, { demo: 'lost' }),
   sl('space', 'mind', 'When you come close', 'Leans in', 'Backs away', 0.5),
+  hd('mind', 'Reacting to your face'),
+  sl('mirror', 'mind', 'Copies your expressions', 'Not at all', 'Like a mirror', 0.6),
+  sl('catchMood', 'mind', 'Catches your mood', 'Not at all', 'Strongly', 0.6),
 
   hd('talk', 'How it talks'),
   sl('replyLen', 'talk', 'Answer length', 'A few words', 'A few sentences', 0.3),
@@ -338,7 +349,7 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
 const CODE = ['shell', 'trim', 'finish', 'headSize', 'headShape', 'neck', 'bodySize', 'bodyShape', 'ears', 'earLen', 'arms', 'chest',
   'eyeShape', 'eyeSize', 'eyeGap', 'pupil', 'pupilSize', 'mouth', 'cheeks', 'lids', 'screen', 'screenRound', 'tint', 'colSeek', 'colLock', 'colLost',
   'energy', 'speed', 'follow', 'tilt', 'blink', 'curiosity', 'patience', 'warmup', 'loyal', 'missing', 'warmth', 'shy', 'space', 'wave', 'voice', 'pitch', 'chatty',
-  'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate'];   // add new settings at the end only
+  'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate', 'mirror', 'catchMood'];   // add new settings at the end only
 const TABS = [['start', 'Start'], ['body', 'Body'], ['face', 'Face'], ['moves', 'Moves'], ['mind', 'Personality'], ['talk', 'Talk'], ['share', 'Share']];
 const BY = {};
 SCHEMA.forEach(it => { if (it.type !== 'head') BY[it.key] = it; });
@@ -348,11 +359,11 @@ const toInt = (it, v) => (it.type === 'slider' ? Math.round(clamp(v, 0, 1) * STE
 const make = over => { const c = {}; PARAMS.forEach(it => { c[it.key] = toInt(it, it.key in over ? over[it.key] : it.def); }); return c; };
 const PRESETS = [
   { name: 'Ollo', over: {} },
-  { name: 'Pixel', over: { cheer: 0.9, sensitive: 0.7, humor: 0.95, caring: 0.5, questions: 0.8, replyLen: 0.35, formal: 0, speakVoice: 'Airy', talkRate: 0.75, shell: 'Sunflower', trim: 'Black', finish: 0.15, headSize: 0.75, bodySize: 0.2, ears: 'Antennas', earLen: 0.7, arms: 'Big', eyeShape: 'Round', eyeSize: 0.75, pupil: 'Sparkle', colSeek: 'Aqua', colLock: 'Pink', colLost: 'White', energy: 0.95, speed: 0.9, follow: 0.8, tilt: 0.4, blink: 0.7, curiosity: 0.9, patience: 0.2, warmup: 0.1, loyal: 0.2, missing: 0.7, warmth: 0.95, shy: 0, space: 0.1, pitch: 0.8, chatty: 0.75 } },
-  { name: 'Moss', over: { cheer: 0.55, sensitive: 0.8, humor: 0.3, caring: 0.95, questions: 0.3, replyLen: 0.2, formal: 0.3, speakVoice: 'Rounded', talkRate: 0.3, shell: 'Mint', trim: 'Teal', finish: 0.6, headShape: 0.7, bodyShape: 0.75, ears: 'Round', arms: 'Small', chest: 'Heart', eyeShape: 'Wide', eyeGap: 0.6, mouth: 'Dot', cheeks: 0.9, lids: 0.2, tint: 'Forest', colSeek: 'Mint', colLock: 'Gold', colLost: 'Sky', energy: 0.3, speed: 0.3, follow: 0.3, tilt: 0.5, curiosity: 0.3, patience: 0.75, warmup: 0.85, loyal: 0.85, missing: 0.85, warmth: 0.55, shy: 0.85, space: 0.9, wave: 'Off', voice: 'Bubble', pitch: 0.6, chatty: 0.1 } },
-  { name: 'Vigil', over: { cheer: 0.3, sensitive: 0.1, humor: 0.05, caring: 0.3, questions: 0.1, replyLen: 0.15, formal: 0.9, speakVoice: 'Glassy', talkRate: 0.55, shell: 'Graphite', trim: 'Steel', finish: 0.8, headShape: 0.65, neck: 0.12, bodySize: 0.65, bodyShape: 0.55, ears: 'None', arms: 'None', chest: 'Off', eyeShape: 'Square', eyeSize: 0.4, eyeGap: 0.55, pupil: 'None', mouth: 'None', cheeks: 0, lids: 0.15, screen: 0.6, screenRound: 0.2, tint: 'Black', colSeek: 'Aqua', colLock: 'Lime', colLost: 'Amber', energy: 0.1, speed: 0.75, follow: 0.9, tilt: 0, blink: 0.15, curiosity: 0.6, patience: 1, warmup: 0.3, loyal: 1, missing: 0.25, warmth: 0.15, shy: 0, space: 0.5, wave: 'Off', voice: 'Robot', pitch: 0.2, chatty: 0 } },
-  { name: 'Dozy', over: { cheer: 0.5, sensitive: 0.4, humor: 0.5, caring: 0.6, questions: 0.2, replyLen: 0.2, formal: 0.2, speakVoice: 'Rounded', talkRate: 0.1, shell: 'Lilac', trim: 'White', finish: 0.5, headSize: 0.6, bodyShape: 0.8, ears: 'Fins', earLen: 0.9, eyeShape: 'Wide', eyeSize: 0.6, lids: 0.6, tint: 'Plum', colSeek: 'Violet', colLock: 'Pink', colLost: 'Sky', energy: 0.12, speed: 0.15, follow: 0.4, tilt: 0.6, blink: 0.8, curiosity: 0.15, patience: 0.1, warmup: 0.7, missing: 0.4, warmth: 0.6, shy: 0.3, voice: 'Bubble', pitch: 0.25, chatty: 0.15 } },
-  { name: 'Miso', over: { cheer: 0.6, sensitive: 0.6, humor: 0.75, caring: 0.3, questions: 0.7, replyLen: 0.3, formal: 0.2, speakVoice: 'Airy', talkRate: 0.6, shell: 'Snow', trim: 'Copper', headShape: 0.6, bodySize: 0.35, ears: 'Pointy', earLen: 0.6, arms: 'None', chest: 'Heart', eyeShape: 'Tall', eyeSize: 0.65, pupil: 'Sparkle', pupilSize: 0.3, mouth: 'Cat', cheeks: 0.8, tint: 'Cocoa', colSeek: 'Gold', colLock: 'Lime', colLost: 'Pink', energy: 0.6, speed: 0.8, follow: 0.35, tilt: 0.9, curiosity: 0.85, patience: 0.3, warmup: 0.6, loyal: 0.15, missing: 0.1, warmth: 0.5, shy: 0.2, space: 0.8, wave: 'Off', pitch: 0.7, chatty: 0.4 } },
+  { name: 'Pixel', over: { mirror: 0.9, catchMood: 0.9, cheer: 0.9, sensitive: 0.7, humor: 0.95, caring: 0.5, questions: 0.8, replyLen: 0.35, formal: 0, speakVoice: 'Airy', talkRate: 0.75, shell: 'Sunflower', trim: 'Black', finish: 0.15, headSize: 0.75, bodySize: 0.2, ears: 'Antennas', earLen: 0.7, arms: 'Big', eyeShape: 'Round', eyeSize: 0.75, pupil: 'Sparkle', colSeek: 'Aqua', colLock: 'Pink', colLost: 'White', energy: 0.95, speed: 0.9, follow: 0.8, tilt: 0.4, blink: 0.7, curiosity: 0.9, patience: 0.2, warmup: 0.1, loyal: 0.2, missing: 0.7, warmth: 0.95, shy: 0, space: 0.1, pitch: 0.8, chatty: 0.75 } },
+  { name: 'Moss', over: { mirror: 0.5, catchMood: 0.85, cheer: 0.55, sensitive: 0.8, humor: 0.3, caring: 0.95, questions: 0.3, replyLen: 0.2, formal: 0.3, speakVoice: 'Rounded', talkRate: 0.3, shell: 'Mint', trim: 'Teal', finish: 0.6, headShape: 0.7, bodyShape: 0.75, ears: 'Round', arms: 'Small', chest: 'Heart', eyeShape: 'Wide', eyeGap: 0.6, mouth: 'Dot', cheeks: 0.9, lids: 0.2, tint: 'Forest', colSeek: 'Mint', colLock: 'Gold', colLost: 'Sky', energy: 0.3, speed: 0.3, follow: 0.3, tilt: 0.5, curiosity: 0.3, patience: 0.75, warmup: 0.85, loyal: 0.85, missing: 0.85, warmth: 0.55, shy: 0.85, space: 0.9, wave: 'Off', voice: 'Bubble', pitch: 0.6, chatty: 0.1 } },
+  { name: 'Vigil', over: { mirror: 0.05, catchMood: 0.1, cheer: 0.3, sensitive: 0.1, humor: 0.05, caring: 0.3, questions: 0.1, replyLen: 0.15, formal: 0.9, speakVoice: 'Glassy', talkRate: 0.55, shell: 'Graphite', trim: 'Steel', finish: 0.8, headShape: 0.65, neck: 0.12, bodySize: 0.65, bodyShape: 0.55, ears: 'None', arms: 'None', chest: 'Off', eyeShape: 'Square', eyeSize: 0.4, eyeGap: 0.55, pupil: 'None', mouth: 'None', cheeks: 0, lids: 0.15, screen: 0.6, screenRound: 0.2, tint: 'Black', colSeek: 'Aqua', colLock: 'Lime', colLost: 'Amber', energy: 0.1, speed: 0.75, follow: 0.9, tilt: 0, blink: 0.15, curiosity: 0.6, patience: 1, warmup: 0.3, loyal: 1, missing: 0.25, warmth: 0.15, shy: 0, space: 0.5, wave: 'Off', voice: 'Robot', pitch: 0.2, chatty: 0 } },
+  { name: 'Dozy', over: { mirror: 0.4, catchMood: 0.5, cheer: 0.5, sensitive: 0.4, humor: 0.5, caring: 0.6, questions: 0.2, replyLen: 0.2, formal: 0.2, speakVoice: 'Rounded', talkRate: 0.1, shell: 'Lilac', trim: 'White', finish: 0.5, headSize: 0.6, bodyShape: 0.8, ears: 'Fins', earLen: 0.9, eyeShape: 'Wide', eyeSize: 0.6, lids: 0.6, tint: 'Plum', colSeek: 'Violet', colLock: 'Pink', colLost: 'Sky', energy: 0.12, speed: 0.15, follow: 0.4, tilt: 0.6, blink: 0.8, curiosity: 0.15, patience: 0.1, warmup: 0.7, missing: 0.4, warmth: 0.6, shy: 0.3, voice: 'Bubble', pitch: 0.25, chatty: 0.15 } },
+  { name: 'Miso', over: { mirror: 0.3, catchMood: 0.3, cheer: 0.6, sensitive: 0.6, humor: 0.75, caring: 0.3, questions: 0.7, replyLen: 0.3, formal: 0.2, speakVoice: 'Airy', talkRate: 0.6, shell: 'Snow', trim: 'Copper', headShape: 0.6, bodySize: 0.35, ears: 'Pointy', earLen: 0.6, arms: 'None', chest: 'Heart', eyeShape: 'Tall', eyeSize: 0.65, pupil: 'Sparkle', pupilSize: 0.3, mouth: 'Cat', cheeks: 0.8, tint: 'Cocoa', colSeek: 'Gold', colLock: 'Lime', colLost: 'Pink', energy: 0.6, speed: 0.8, follow: 0.35, tilt: 0.9, curiosity: 0.85, patience: 0.3, warmup: 0.6, loyal: 0.15, missing: 0.1, warmth: 0.5, shy: 0.2, space: 0.8, wave: 'Off', pitch: 0.7, chatty: 0.4 } },
 ];
 const NAMES = ['Pip', 'Nova', 'Bolt', 'Mochi', 'Zuzu', 'Tiko', 'Lumi', 'Bix', 'Kiki', 'Roo', 'Juno', 'Echo', 'Dot', 'Nori'];
 let cfg = make({}), name = 'Ollo';
@@ -637,6 +648,7 @@ function apply() {
   K.fill = Math.pow(8, val('warmup')); K.bored = 8 * Math.pow(7.5, val('patience')); K.lostT = 1.2 * Math.pow(5, val('missing')); K.sad = val('missing');
   K.blink = Math.pow(3, 1 - 2 * val('blink')); K.blushBase = Math.max(0, chk - 0.5) * 1.1; K.blushGain = Math.min(1, chk * 2); K.lids = 0.36 * val('lids');
   K.rest = lerp(0.2, 0.75, val('cheer')); K.tau = lerp(4, 18, val('sensitive')); K.swing = lerp(0.5, 1.6, val('sensitive')); K.warmRate = lerp(0.01, 0.1, K.warm);
+  K.mirror = val('mirror'); K.catch = val('catchMood');
   K.humor = val('humor'); K.words = Math.round(lerp(12, 70, val('replyLen'))); K.speakRate = lerp(0.75, 1.35, val('talkRate'));
   K.speakVoice = pick('speakVoice').toLowerCase(); K.speak = pick('speakOn') === 'On';
   if (!M.set) { M.happy = K.rest; M.set = true; }
@@ -665,11 +677,11 @@ function ingest(dets, now) {
       k.vyaw = lerp(k.vyaw, (ny - k.yaw) / dt, 0.35); k.vpitch = lerp(k.vpitch, (np - k.pitch) / dt, 0.35);
       k.yaw = ny; k.pitch = np; k.x = lerp(k.x, d.x, 0.6); k.y = lerp(k.y, d.y, 0.6);
       k.w = lerp(k.w, d.w, 0.4); k.h = lerp(k.h, d.h, 0.4); k.dist = lerp(k.dist, d.dist, 0.3);
-      k.offs = d.offs; k.last = now; k.hits++;
+      k.offs = d.offs; k.last = now; k.hits++; if (d.ex) { k.ex = mixEx(k.ex, d.ex, 0.45); k.pts = d.pts; }
       if (k.hits >= P.need) k.ok = true;
     } else {
       P.tracks.push({ id: P.nextId++, x: d.x, y: d.y, w: d.w, h: d.h, yaw: d.yaw, pitch: d.pitch, dist: d.dist, vyaw: 0, vpitch: 0,
-        offs: d.offs, born: now, last: now, hits: 1, ok: P.need <= 1, greeted: false, ghost: !!d.ghost });
+        offs: d.offs, born: now, last: now, hits: 1, ok: P.need <= 1, greeted: false, ghost: !!d.ghost, ex: d.ex || null, pts: d.pts || null });
     }
   }
   P.tracks = P.tracks.filter(k => now - k.last < P.keep);
@@ -682,16 +694,43 @@ function faces(res) {
   const tx = asp >= 1 ? LONG : LONG * asp, ty = asp >= 1 ? LONG / asp : LONG, mir = P.rear ? -1 : 1;
   // the camera sits a little above the screen, so a face straight ahead shows up low in the picture: lift the gaze to compensate
   const ang = (nx, ny, dist) => ({ yaw: Math.atan((0.5 - nx) * 2 * tx) * mir * 1.25, pitch: (Math.atan((0.5 - ny) * 2 * ty) + Math.atan(0.075 / dist)) * 1.15 });
-  return (res.detections || []).map(d => {
-    const b = d.boundingBox, kp = d.keypoints || [];
-    const w = b.width / vw, h = b.height / vh, x = (b.originX + b.width / 2) / vw, y = (b.originY + b.height / 2) / vh;
-    const dist = clamp(0.16 / (w * 2 * tx), 0.18, 6); // a face is about 16 cm wide: its size in the picture gives the distance in metres
-    const has = kp.length >= 4;
-    const a = has ? ang((kp[0].x + kp[1].x) / 2, (kp[0].y + kp[1].y) / 2, dist) : ang(x, y - h * 0.12, dist);
-    const offs = has ? [kp[0], kp[1], kp[3]].map(p => { const q = ang(p.x, p.y, dist); return { yaw: q.yaw - a.yaw, pitch: q.pitch - a.pitch }; }) : null;
-    return { x, y, w, h, yaw: a.yaw, pitch: a.pitch, dist, offs };
+  const shapes = res.faceBlendshapes || [];
+  return (res.faceLandmarks || []).map((L, i) => {
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    for (const p of L) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+    const w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+    const dist = clamp(0.15 / (w * 2 * tx), 0.18, 6); // a face is about 15 cm wide: its size in the picture gives the distance in metres
+    const eL = L[468] || L[33], eR = L[473] || L[263], mouth = L[13];
+    const a = ang((eL.x + eR.x) / 2, (eL.y + eR.y) / 2, dist);
+    const offs = [eL, eR, mouth].map(p => { const q = ang(p.x, p.y, dist); return { yaw: q.yaw - a.yaw, pitch: q.pitch - a.pitch }; });
+    return { x, y, w, h, yaw: a.yaw, pitch: a.pitch, dist, offs, ex: readFace(L, shapes[i], vw, vh), pts: DOTS.map(j => L[j]).filter(Boolean) };
   });
 }
+/* the observer's face: expression strengths from 0 to 1, head tilt in radians, and how far the head is turned */
+const DOTS = [33, 133, 159, 145, 362, 263, 386, 374, 70, 105, 107, 336, 334, 300, 61, 291, 13, 14, 0, 17, 1, 152];
+function readFace(L, bs, vw, vh) {
+  const s = {}; if (bs && bs.categories) for (const c of bs.categories) s[c.categoryName] = c.score;
+  const g = k => s[k] || 0, a = L[33], b = L[263], p = a.x < b.x ? a : b, q = a.x < b.x ? b : a;
+  const eyeD = Math.max(1e-3, Math.abs(b.x - a.x)), mid = (a.x + b.x) / 2;
+  return { smile: (g('mouthSmileLeft') + g('mouthSmileRight')) / 2, open: g('jawOpen'),
+    brows: Math.max(g('browInnerUp'), (g('browOuterUpLeft') + g('browOuterUpRight')) / 2),
+    frown: Math.max((g('browDownLeft') + g('browDownRight')) / 2, (g('mouthFrownLeft') + g('mouthFrownRight')) / 2),
+    blink: Math.min(g('eyeBlinkLeft'), g('eyeBlinkRight')),
+    roll: Math.atan2((q.y - p.y) * vh, (q.x - p.x) * vw) * (P.rear ? -1 : 1),   // positive: tilted the way a mirror image turns counter-clockwise
+    turn: (L[1].x - mid) / eyeD * (P.rear ? -1 : 1) };
+}
+function mixEx(o, n, t) {
+  const r = {}; for (const k in n) r[k] = o && k !== 'blink' ? lerp(o[k], n[k], t) : n[k]; return r;
+}
+function exLabel(ex) {
+  if (!ex) return '';
+  if (ex.open > 0.32 && ex.brows > 0.3) return 'surprised';
+  if (ex.smile > 0.4) return 'smiling';
+  if (ex.frown > 0.35) return 'frowning';
+  if (ex.open > 0.3) return 'open-mouthed';
+  return 'neutral';
+}
+const away = ex => !!ex && Math.abs(ex.turn) > 0.35;
 
 const fingers = new Map(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function fingerDets() {
@@ -741,7 +780,7 @@ function drawMarks() {
 
 /* ---------- the camera and the face finder ---------- */
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
 async function loadDetector() {
   if (P.detector) return;
@@ -749,8 +788,9 @@ async function loadDetector() {
   try {
     const mp = await import(MP + '/vision_bundle.mjs');
     const files = await mp.FilesetResolver.forVisionTasks(MP + '/wasm');
-    P.detector = await mp.FaceDetector.createFromOptions(files, {
-      baseOptions: { modelAssetPath: FACE_MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', minDetectionConfidence: 0.5, minSuppressionThreshold: 0.3 });
+    P.detector = await mp.FaceLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: FACE_MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 4, outputFaceBlendshapes: true,
+      minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
   } finally { P.loading = false; }
 }
 
@@ -791,11 +831,12 @@ function drawOverlay() {
     octx.lineWidth = (mine ? 3 : 1.5) * dpr;
     octx.strokeStyle = mine ? `rgb(${look.col.map(v => Math.round(v)).join(',')})` : 'rgba(255,255,255,.6)';
     rr(octx, cx - bw / 2, cy - bh / 2, bw, bh, Math.min(bw, bh) * 0.25); octx.stroke();
+    if (mine && k.pts) { octx.fillStyle = octx.strokeStyle; for (const p of k.pts) { octx.beginPath(); octx.arc((P.rear ? p.x : 1 - p.x) * w, p.y * h, 1.6 * dpr, 0, TAU); octx.fill(); } }
   }
 }
 
 function pump(ms, now) {
-  if (!P.detector || cam.readyState < 2 || cam.currentTime === P.vt || ms - P.lastDet < 33) return;
+  if (!P.detector || cam.readyState < 2 || cam.currentTime === P.vt || ms - P.lastDet < 45) return;
   P.vt = cam.currentTime; P.lastDet = ms;
   let res; try { res = P.detector.detectForVideo(cam, ms); } catch (err) { console.warn(err); return; }
   ingest(faces(res), now);
@@ -826,6 +867,20 @@ const sound = { on: false, ctx: null, next: 0,
 
 /* ---------- attention: what the companion decides to do with what it sees ---------- */
 function setState(s) { B.state = s; B.t = 0; }
+function mirrorFace(T, ex, now) {
+  const m = K.mirror;
+  if (away(ex) && !B.glance) { T.gazeYaw += clamp(-ex.turn * 0.6, -0.4, 0.4); T.headYaw += clamp(-ex.turn * 0.2, -0.15, 0.15); }   // looks where you look
+  if (m < 0.02) return;
+  const yours = clamp(lerp(-0.3, 1.1, ex.smile / 0.8) - 0.7 * ex.frown, -0.5, 1.15);
+  T.smile = lerp(T.smile, yours, 0.75 * m);
+  if (ex.open > 0.2) T.mouthOpen = Math.max(T.mouthOpen, clamp(ex.open * 1.2, 0, 1) * m);
+  const sur = smooth(0.2, 0.5, ex.brows);
+  T.scale *= 1 + 0.1 * m * sur; T.pupil *= 1 - 0.15 * m * sur; T.earL = lerp(T.earL, 0.05, m * sur); T.earR = lerp(T.earR, 0.05, m * sur);
+  T.lidTop += 0.18 * m * ex.frown - 0.04 * m * sur;
+  T.headRoll += m * clamp(ex.roll, -0.4, 0.4);
+  if (ex.blink > 0.55) { if (!M.yourBlink) { M.yourBlink = true; if (Math.random() < m && blink.t < 0) blink.next = Math.min(blink.next, now + 0.12); } }
+  else if (ex.blink < 0.3) M.yourBlink = false;
+}
 const moodSmile = h => clamp((h - 0.4) * 2.4, -0.5, 1.15);   // happiness 53% gives a visible smile, 73% a grin, under 36% a frown
 const SMILE_AT = 0.525, GRIN_AT = 0.735, FROWN_AT = 0.358;
 const LOG = [];
@@ -867,6 +922,8 @@ function think(dt, now) {
     M.happy += (K.rest - M.happy) * ease(1 / K.tau, dt);
     if (B.state === 'focused') M.happy += K.warmRate * (0.3 + 0.7 * B.focus) * dt * (1 - M.happy);
     if (B.state === 'searching' && B.t > K.bored && now > M.attendUntil) M.happy -= 0.01 * dt;
+    const yx = B.state === 'focused' && B.target && B.target.ex;
+    if (yx) M.happy += K.catch * (0.18 * smooth(0.2, 0.7, yx.smile) - 0.15 * smooth(0.2, 0.6, yx.frown)) * dt;
     M.happy = clamp(M.happy, 0, 1);
   }
   const sm = moodSmile(M.happy);
@@ -917,7 +974,7 @@ function think(dt, now) {
         if (rest.length) acquire(pickBest(rest), now, 'Now watching someone else'); else lose(now);
         break;
       }
-      B.focus = Math.min(1, B.focus + dt / K.fill);
+      B.focus = Math.min(1, B.focus + dt / K.fill * (away(k.ex) ? 0.2 : 1));
       const best = pickBest(people);                                                         // stay loyal unless someone is clearly closer for a while
       if (best !== k && score(best) > score(k) + K.margin) {
         if (B.rival !== best) { B.rival = best; B.rivalT = 0; }
@@ -951,6 +1008,7 @@ function think(dt, now) {
       const glad = B.focus > 0.7 - 0.4 * (K.warm - 0.5) ? smooth(0.6, 0.35, k.dist) : 0;
       T.blush = Math.max(K.blushBase, K.blushGain * Math.max(glad, av ? 0.9 : K.shy * B.focus * 0.7));
       T.sway = 1 - 0.75 * B.focus; T.col = COL.lock; T.dist = k.dist; T.hop = K.hop * (1 - 0.6 * B.focus);
+      if (k.ex) mirrorFace(T, k.ex, now);
       break;
     }
 
@@ -1056,7 +1114,7 @@ function hud() {
       sub = wait || (P.mode === 'practice' ? 'Touch and drag. Your finger is the person.' : 'No one in view yet.'); break;
     case 'noticing': headline = B.msg; sub = count; break;
     case 'focused': headline = B.glance ? 'Glancing at someone else' : B.avert ? 'Feeling shy' : n > 1 ? 'Focused on one person' : 'Focused on you';
-      sub = n > 1 ? count + ' Staying with one of them.' : count; break;
+      sub = (n > 1 ? count + ' Staying with one of them.' : count) + (B.target && B.target.ex ? ` You look ${exLabel(B.target.ex)}${away(B.target.ex) ? ' and are looking away' : ''}.` : ''); break;
     default: headline = 'Where did you go?'; sub = 'Lost sight of you. Checking where you went.';
   }
   if (B.state !== 'asleep' && B.state !== 'waking') {
@@ -1160,7 +1218,7 @@ function buildControls() {
   const headed = {};
   for (const it of SCHEMA) {
     const row = el('div', { class: it.type === 'head' ? 'grp' : 'row', 'data-tab': it.tab }), id = 'p-' + it.key;
-    if (it.type === 'head') { row.textContent = it.label; if (!headed[it.tab] && it.tab !== 'talk') { headed[it.tab] = true; row.classList.add('first'); } }
+    if (it.type === 'head') { row.textContent = it.label; if (!headed[it.tab] && it.tab !== 'talk' && it.tab !== 'mind') { headed[it.tab] = true; row.classList.add('first'); } }
     else if (it.type === 'slider') {
       const inp = el('input', { type: 'range', id, min: 0, max: STEPS, step: 1 }), ends = el('div', { class: 'ends' });
       inp.addEventListener('input', () => change(it, +inp.value));
@@ -1257,14 +1315,19 @@ function rules() {
     ['bored', `Gets bored after ${Math.round(K.bored)} seconds with nobody around; boredom slowly lowers happiness (Patience).`],
     ['wave', K.wave && G.arms ? 'Waves at each new person.' : K.wave ? 'Would wave, but has no arms (Body tab).' : 'Does not wave (Moves tab).'],
     ['laugh', K.humor > 0.5 ? 'Bounces when it laughs (Playfulness).' : 'Laughs with closed eyes but without bouncing (Playfulness under 50%).'],
+    ['mirror', K.mirror > 0.02 ? `Copies your face at ${pct(K.mirror)}: its mouth moves ${pct(0.75 * K.mirror)} of the way toward your smile or frown, it opens its mouth when you open yours, widens its eyes when you raise your eyebrows, tilts its head when you tilt yours, and blinks back ${pct(K.mirror)} of the time.` : 'Does not copy your expressions.'],
+    ['catch', K.catch > 0.02 ? `Catches your mood: while you smile, happiness rises up to ${Math.round(18 * K.catch)} points a second; while you frown, it falls up to ${Math.round(15 * K.catch)} points a second.` : 'Your expression does not change its mood.'],
+    ['away', 'When you turn your head away, it looks where you are looking, and its attention grows 5 times slower.'],
     ['talk', `When talking, answers in up to ${K.words} words, mouth moving while it speaks. Each answer carries a mood that shows on its face.`],
   ];
 }
 function active(now) {
-  const awake = B.state !== 'asleep' && B.state !== 'waking', near = B.target && B.target.dist < 0.5;
+  const awake = B.state !== 'asleep' && B.state !== 'waking', near = B.target && B.target.dist < 0.5, ex = B.state === 'focused' && B.target ? B.target.ex : null;
   return { smile: awake && M.happy >= SMILE_AT, rest: awake && B.state === 'searching', warm: B.state === 'focused', swing: !!M.emote && now < M.emoteUntil,
     lost: B.state === 'lost', blush: look.blush > 0.25, avert: !!B.avert, lean: B.state === 'focused' && near, switch: !!B.rival,
-    bored: B.state === 'searching' && B.t > K.bored, wave: now - wave.t0 < 1.5, laugh: M.emote === 'laugh' && now < M.emoteUntil, talk: M.talking || now < M.talkUntil || M.thinking };
+    bored: B.state === 'searching' && B.t > K.bored, wave: now - wave.t0 < 1.5, laugh: M.emote === 'laugh' && now < M.emoteUntil, talk: M.talking || now < M.talkUntil || M.thinking,
+    mirror: !!ex && K.mirror > 0.02 && (ex.smile > 0.4 || ex.frown > 0.35 || ex.open > 0.25 || ex.brows > 0.3 || Math.abs(ex.roll) > 0.2),
+    catch: !!ex && K.catch > 0.02 && (ex.smile > 0.3 || ex.frown > 0.3), away: away(ex) };
 }
 const ruleEls = {};
 function drawRules() {
@@ -1290,7 +1353,7 @@ function style() {
     word3(val('questions'), 'Rarely ask questions.', 'Sometimes ask a question back.', 'Often ask a curious question back.'),
     lang === 'Auto' ? 'Reply in the language the person uses.' : `Always reply in ${lang}.`].join(' ');
 }
-let lastMood = '', lastBlush = false, lastBored = false, lastDraw = 0;
+let lastFace = '', faceSeen = {}, lastMood = '', lastBlush = false, lastBored = false, lastDraw = 0;
 function liveView(now) {
   if (now - lastDraw < 0.25) return; lastDraw = now;
   const awake = B.state !== 'asleep' && B.state !== 'waking';
@@ -1302,12 +1365,29 @@ function liveView(now) {
   }
   lastMood = mood;
   const blushing = look.blush > 0.25 && K.blushBase === 0;
-  if (blushing && !lastBlush && !B.avert && B.state === 'focused') note(`Blushed: attention ${pct(B.focus)} and you are about ${Math.round(B.target ? B.target.dist * 100 : 0)} cm away.`);
+  if (blushing && !lastBlush && !B.avert && B.state === 'focused' && now - (faceSeen.blush || -99) > 20 && (faceSeen.blush = now)) note(`Blushed: attention ${pct(B.focus)} and you are about ${Math.round(B.target ? B.target.dist * 100 : 0)} cm away.`);
   lastBlush = blushing;
   const bored = B.state === 'searching' && B.t > K.bored;
   if (bored && !lastBored) note(`Got bored: nobody around for ${Math.round(K.bored)} seconds.`);
   lastBored = bored;
+  const tex = B.state === 'focused' && B.target ? B.target.ex : null, lab = exLabel(tex) + (away(tex) ? '+away' : '') + (tex && Math.abs(tex.roll) > 0.2 ? '+tilt' : '');
+  if (lab !== lastFace) {
+    if (tex && now - (faceSeen[lab] || -99) > 4) {
+      faceSeen[lab] = now;
+      const m = pct(K.mirror), parts = lab.split('+');
+      if (parts[0] === 'smiling') note(K.mirror > 0.02 ? `You smiled: ${name} smiled back (copies ${m}).` : `You smiled: ${name} noticed but kept its own face.`);
+      if (parts[0] === 'surprised') note(`You looked surprised: ${name} widened its eyes and opened its mouth.`);
+      if (parts[0] === 'frowning') note(`You frowned: ${name} looked ${K.catch > 0.3 ? 'worried and its happiness started falling' : 'a bit more serious'}.`);
+      if (parts.includes('away')) note(`You looked away: ${name} turned to look where you looked; attention grows slower.`);
+      if (parts.includes('tilt') && K.mirror > 0.02) note(`You tilted your head about ${Math.round(Math.abs(tex.roll) * 57)}°: ${name} tilted too.`);
+    }
+    lastFace = lab;
+  }
   if (builder.hidden || tab !== 'mind') return;
+  const ys = [['ySmile', 'smile'], ['yOpen', 'open'], ['yBrows', 'brows'], ['yFrown', 'frown']];
+  for (const [id, k] of ys) { $(id).style.width = tex ? pct(tex[k]) : '0%'; $(id + 'V').textContent = tex ? pct(tex[k]) : '–'; }
+  $('youNote').textContent = tex ? `You look ${exLabel(tex)}, head tilted ${Math.round(Math.abs(tex.roll) * 57)}°, ${away(tex) ? 'looking away' : 'looking at ' + name}.`
+    : P.mode === 'camera' ? 'Waiting until it is focused on a face.' : 'Needs the camera. In the Claude app the camera is blocked, so open the page on your own site.';
   $('nowHappy').style.width = pct(M.happy); $('nowHappyV').textContent = pct(M.happy);
   $('nowFocus').style.width = pct(B.focus); $('nowFocusV').textContent = pct(B.focus);
   const emo = M.emote && now < M.emoteUntil ? M.emote : null;
@@ -1334,7 +1414,7 @@ function showBubble(text, hold) {
 }
 function stateWords() {
   const n = P.tracks.filter(k => k.ok).length;
-  return `You are ${B.state === 'focused' ? 'focused on the person' : B.state === 'lost' ? 'looking for someone who just left' : 'awake'}, your happiness is ${pct(M.happy)}, and ${n === 0 ? 'nobody is' : n === 1 ? 'one person is' : n + ' people are'} in view${P.mode === 'practice' ? ' (on this screen a finger stands in for a person)' : ''}.`;
+  return `You are ${B.state === 'focused' ? 'focused on the person' : B.state === 'lost' ? 'looking for someone who just left' : 'awake'}, your happiness is ${pct(M.happy)}, and ${n === 0 ? 'nobody is' : n === 1 ? 'one person is' : n + ' people are'} in view${P.mode === 'practice' ? ' (on this screen a finger stands in for a person)' : ''}.${B.target && B.target.ex ? ` The person looks ${exLabel(B.target.ex)}${away(B.target.ex) ? ' and is looking away from you' : ' and is looking at you'}; you can react to that.` : ''}`;
 }
 async function sayAloud(text, mine) {
   const words = text.split(/\s+/).length;
