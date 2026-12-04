@@ -3,39 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ollo companion bot</title>
+<title>Companion Builder</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{ /* one full-screen stage: the bot is the page, readouts float at the edges; single evening-room theme by choice */
-  --night:#0b1019; --room:#2a3f6e; --ink:#eef2fa; --muted:#93a1bb; --line:rgba(255,255,255,.14);
-  --seek:#79d2ff; --lock:#ffb648; --lost:#b7a2ff; --state:#6888b2;
+:root{ /* the companion owns the stage; the builder is a bottom sheet on phones and a side panel on wide screens; single evening-room theme by choice */
+  --night:#0b1019; --room:#2a3f6e; --ink:#eef2fa; --muted:#93a1bb; --line:rgba(255,255,255,.14); --panel:rgba(12,18,30,.97);
+  --lock:#ffb648; --state:#6888b2; --sheet:56%; --side:400px;
   --display:"Unbounded","Trebuchet MS",sans-serif; --body:"Onest","Segoe UI",system-ui,sans-serif;
   color-scheme:dark;
 }
 html,body{height:100%;margin:0}
 body{background:radial-gradient(120% 75% at 50% 40%,var(--room) 0%,#16203a 46%,var(--night) 100%) var(--night);
   color:var(--ink);font:400 15px/1.45 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
-button{font:inherit;color:inherit;cursor:pointer}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
 [hidden]{display:none!important}
-:focus-visible{outline:2px solid var(--state);outline-offset:3px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.mark{position:fixed;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:2px solid rgba(255,255,255,.5);pointer-events:none}
+#stageWrap{position:fixed;inset:0}
+#stage{width:100%;height:100%;display:block;touch-action:none}
+.mark{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:2px solid rgba(255,255,255,.5);pointer-events:none}
 .mark.on{border-color:var(--state);box-shadow:0 0 20px var(--state)}
+.hint{display:none;position:absolute;left:0;right:0;bottom:6px;margin:0;text-align:center;font-size:12px;color:var(--muted);pointer-events:none}
+body.building #stageWrap{bottom:var(--sheet)}
+body.building .hint{display:block}
+@media (min-width:760px){body.building #stageWrap{bottom:0;right:var(--side)} body.building .hint{display:none}}
 </style>
-<canvas id="stage" aria-label="Ollo, a small companion bot that looks at the people it sees"></canvas>
-<div id="marks" aria-hidden="true"></div>
+<div id="stageWrap">
+  <canvas id="stage" aria-label="A small companion bot that looks at the people it sees"></canvas>
+  <div id="marks" aria-hidden="true"></div>
+  <p class="hint" id="hint" hidden>Drag here to play a person</p>
+  <p class="bubble" id="bubble" dir="auto" aria-live="polite" hidden></p>
+</div>
 
 <style>
 .top{position:fixed;top:0;left:0;right:0;padding:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;pointer-events:none}
-.who h1{font:700 22px/1 var(--display);letter-spacing:.03em;margin:0 0 12px}
+.who{min-width:0}
+.who h1{font:700 22px/1.1 var(--display);letter-spacing:.03em;margin:0 0 12px;overflow-wrap:anywhere}
 .state{font:500 15px/1.25 var(--display);display:flex;align-items:center;gap:9px;margin:0}
 .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--state);box-shadow:0 0 12px var(--state)}
 .sub{color:var(--muted);font-size:13px;margin:6px 0 12px;max-width:26ch;min-height:2.9em}
@@ -46,11 +57,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sees video{display:block;width:100%;height:100%;object-fit:cover}
 .sees canvas{position:absolute;inset:0;width:100%;height:100%}
 .sees figcaption{position:absolute;left:0;right:0;bottom:0;padding:10px 6px 5px;font-size:10.5px;text-align:center;color:var(--ink);background:linear-gradient(transparent,rgba(5,8,14,.85))}
-@media (min-width:700px){.top{padding:24px}.who h1{font-size:26px}.sees{width:184px}}
+body.building .top .state,body.building .top .sub,body.building .top .meter,body.building .top .sees{display:none}
+body.building .who h1{font-size:16px;margin:0}
+@media (min-width:760px){
+  .top{padding:24px}.who h1{font-size:26px}.sees{width:184px}
+  body.building .top{right:var(--side)}
+  body.building .top .state{display:flex} body.building .top .sub{display:block} body.building .top .meter{display:flex} body.building .top .sees{display:block}
+  body.building .who h1{font-size:26px;margin:0 0 12px}
+}
 </style>
 <header class="top">
   <div class="who">
-    <h1>Ollo</h1>
+    <h1 id="nameText" dir="auto">Ollo</h1>
     <p class="state"><span class="dot"></span><span id="stateText">Asleep</span></p>
     <p class="sub" id="subText">Wake Ollo and it will look for people.</p>
     <div class="meter"><span>Attention</span><b><i id="meterFill"></i></b><span id="meterNum">0%</span></div>
@@ -58,7 +76,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <figure class="sees" id="sees" hidden>
     <video id="cam" playsinline muted></video>
     <canvas id="overlay"></canvas>
-    <figcaption>What Ollo sees</figcaption>
+    <figcaption id="seesCap">What Ollo sees</figcaption>
   </figure>
 </header>
 
@@ -68,29 +86,157 @@ button{font:inherit;color:inherit;cursor:pointer}
 .start{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(100%,340px)}
 .primary{width:100%;padding:15px 20px;border:0;border-radius:999px;background:var(--lock);color:#1c1303;font-weight:600;font-size:16px}
 .primary:disabled{opacity:.6;cursor:progress}
-.chip{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(11,16,25,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:14px}
+.chip{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(11,16,25,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:14px;white-space:nowrap}
 .chip[aria-pressed="true"]{border-color:var(--state);color:var(--state)}
+.chip.solid{background:var(--lock);color:#1c1303;border-color:transparent;font-weight:600}
+.pair{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .fine{font-size:12px;color:var(--muted);text-align:center;margin:0;max-width:36ch}
 .live{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.notice{display:flex;gap:12px;align-items:flex-start;max-width:46ch;background:rgba(11,16,25,.86);border:1px solid var(--line);border-left:3px solid var(--lost);border-radius:12px;padding:10px 12px;font-size:13px}
+.notice{display:flex;gap:12px;align-items:flex-start;max-width:46ch;background:rgba(11,16,25,.86);border:1px solid var(--line);border-left:3px solid var(--state);border-radius:12px;padding:10px 12px;font-size:13px}
 .notice p{margin:0}
 .notice button{flex:none;border:0;background:none;color:var(--muted);padding:0 2px;font-size:13px;text-decoration:underline}
-@media (min-width:900px){.notice{position:fixed;left:24px;bottom:24px;max-width:34ch}}
+body.building .dock{display:none}
+@media (min-width:760px){body.building .dock{display:flex;right:var(--side)}}
 </style>
 <footer class="dock">
   <div class="notice" id="notice" hidden><p id="noticeText"></p><button id="noticeClose" type="button">Close</button></div>
   <div class="start" id="startPanel">
     <button class="primary" id="wakeBtn" type="button">Wake Ollo with the camera</button>
-    <button class="chip" id="practiceBtn" type="button">Practice with touch instead</button>
+    <div class="pair">
+      <button class="chip" id="buildBtn" type="button">Build your own companion</button>
+      <button class="chip" id="practiceBtn" type="button">Practice with touch</button>
+    </div>
     <p class="fine">Video is processed on this device. Nothing is recorded or sent anywhere.</p>
   </div>
   <div class="live" id="livePanel" hidden>
     <button class="chip" id="sleepBtn" type="button">Put Ollo to sleep</button>
+    <button class="chip" id="buildBtn2" type="button">Build</button>
+    <button class="chip" id="talkBtn" type="button">Talk</button>
+    <button class="chip" id="camBtn" type="button" hidden>Use the camera</button>
     <button class="chip" id="switchBtn" type="button" hidden>Switch camera</button>
     <button class="chip" id="viewBtn" type="button" aria-pressed="true" hidden>Camera view</button>
     <button class="chip" id="soundBtn" type="button" aria-pressed="false">Sound</button>
   </div>
 </footer>
+
+<style>
+.builder{position:fixed;left:0;right:0;bottom:0;height:var(--sheet);display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);border-radius:20px 20px 0 0}
+.b-head{display:flex;gap:8px;padding:12px 16px 8px;align-items:center}
+.b-head input{flex:1;min-width:0;font:500 16px/1.2 var(--display);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.b-head .chip{padding:9px 13px;background:none}
+.b-head .chip.solid{background:var(--lock)}
+.b-tabs{display:flex;padding:0 10px;border-bottom:1px solid var(--line)}
+.b-tabs{overflow-x:auto;scrollbar-width:none}.b-tabs::-webkit-scrollbar{display:none}
+.b-tabs button{flex:1 0 auto;border:0;background:none;padding:9px 9px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+.b-tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--lock)}
+.b-panel{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:18px}
+.row label,.row .lab{display:block;font-size:13.5px;font-weight:500;margin:0 0 7px}
+.row input[type=range]{display:block;width:100%;height:26px;margin:0;accent-color:var(--lock)}
+.row input[type=text]{display:block;width:100%;box-sizing:border-box;font-size:16px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px}
+.ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+.opts{display:flex;flex-wrap:wrap;gap:7px}
+.opts+.opts{margin-top:8px}
+.opt{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:none;font-size:13.5px}
+.opt[aria-pressed="true"]{border-color:var(--lock);color:var(--lock);background:rgba(255,255,255,.05)}
+.opt i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.3)}
+.opt.x{padding:7px 10px;color:var(--muted)}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.2);padding:0}
+.sw[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px}
+.grp{font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:6px 0 -8px;padding-top:12px;border-top:1px solid var(--line)}
+.grp.first{border-top:0;padding-top:0;margin-top:0}
+.saved{display:inline-flex;gap:4px}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.now{display:grid;grid-template-columns:auto 1fr 3.2em;gap:7px 10px;align-items:center;font-size:13px}
+.now b{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.now i{display:block;height:100%;width:0;border-radius:3px;background:var(--lock)}
+.now .v{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+.feel{margin:10px 0 0;font:500 14px/1.3 var(--display)}
+.log{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted)}
+.log li:first-child{color:var(--ink)}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rules li{font-size:13px;line-height:1.4;padding:8px 10px 8px 12px;border-radius:10px;border:1px solid var(--line);border-left:3px solid var(--line);color:var(--muted)}
+.rules li.on{color:var(--ink);border-left-color:var(--lock);background:rgba(255,255,255,.05)}
+.brief{font-size:13px;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;white-space:pre-line}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow-y:auto;margin-bottom:10px}
+.msg{max-width:86%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:rgba(255,255,255,.1)}
+.msg.bot{align-self:flex-start;border:1px solid var(--line)}
+.msg small{display:block;font-size:11px;color:var(--lock);margin-bottom:2px}
+.say{display:flex;gap:8px;margin:0}
+.say input{flex:1;min-width:0;font-size:16px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:9px 14px}
+.say .chip{padding:9px 14px}
+.mic[aria-pressed="true"]{background:#ff6b5e;color:#1c0503;border-color:transparent}
+.bubble{position:absolute;left:50%;transform:translateX(-50%);bottom:132px;width:max-content;max-width:min(86%,440px);margin:0;padding:10px 14px;border-radius:16px;background:rgba(12,18,30,.9);border:1px solid var(--line);font-size:14px;line-height:1.4;pointer-events:none}
+body.building .bubble{bottom:28px}
+@media (min-width:760px){.bubble{bottom:84px}body.building .bubble{bottom:84px}}
+@media (min-width:760px){.builder{left:auto;top:0;height:auto;width:var(--side);border-radius:0;border-top:0;border-left:1px solid var(--line)}}
+</style>
+<section class="builder" id="builder" hidden aria-label="Build your companion">
+  <div class="b-head">
+    <input id="nameInput" type="text" maxlength="14" dir="auto" autocomplete="off" aria-label="Companion name" placeholder="Name">
+    <button class="chip" id="randomBtn" type="button">Surprise me</button>
+    <button class="chip solid" id="doneBtn" type="button">Done</button>
+  </div>
+  <div class="b-tabs" id="tabs" role="tablist" aria-label="What to change"></div>
+  <div class="b-panel" id="panel" role="tabpanel">
+    <div class="row" data-tab="start">
+      <span class="lab" id="presetLab">Pick a starting point</span>
+      <div class="opts" id="presets" role="group" aria-labelledby="presetLab"></div>
+      <p class="note">Then change anything in the other tabs. Changes show on the companion straight away.</p>
+    </div>
+    <div class="row" data-tab="mind">
+      <span class="lab">Right now</span>
+      <div class="now">
+        <span>Happiness</span><b><i id="nowHappy"></i></b><span class="v" id="nowHappyV">0%</span>
+        <span>Attention</span><b><i id="nowFocus"></i></b><span class="v" id="nowFocusV">0%</span>
+      </div>
+      <p class="feel" id="feel">Asleep</p>
+      <ol class="log" id="log"><li>Nothing has happened yet.</li></ol>
+    </div>
+    <div class="grp first" data-tab="mind">Personality traits</div>
+    <div data-tab="mind" id="slot-mind"></div>
+    <div class="row" data-tab="mind">
+      <span class="lab">The rules it follows</span>
+      <ul class="rules" id="rules"></ul>
+      <p class="note">These come from the sliders above. The highlighted rule is acting right now.</p>
+    </div>
+    <div class="row" data-tab="mind">
+      <span class="lab">What Claude is told when you talk</span>
+      <p class="brief" id="brief" dir="auto"></p>
+    </div>
+    <div class="row" data-tab="talk">
+      <div class="chat" id="chatLog"></div>
+      <form class="say" id="sayForm">
+        <button class="chip mic" id="micBtn" type="button" aria-pressed="false" hidden>Speak</button>
+        <input id="sayInput" type="text" dir="auto" autocomplete="off" placeholder="Say something" aria-label="Message">
+        <button class="chip solid" id="sayBtn" type="submit">Send</button>
+      </form>
+      <p class="note" id="chatNote">Checking whether talking is available here…</p>
+    </div>
+    <div data-tab="talk" id="slot-talk"></div>
+    <div class="row" data-tab="talk">
+      <span class="lab">Little sounds</span>
+      <div class="opts"><button class="opt" id="voiceSound" type="button" aria-pressed="false">Turn sound on</button><button class="opt" id="voiceTry" type="button">Play hello</button></div>
+    </div>
+    <div class="row" data-tab="share">
+      <label for="codeOut">This companion's code</label>
+      <input id="codeOut" type="text" readonly>
+      <div class="opts"><button class="opt" id="copyCode" type="button">Copy code</button><button class="opt" id="copyLink" type="button" hidden>Copy link</button></div>
+      <p class="note" id="copyNote">Anyone who loads this code gets the same companion.</p>
+    </div>
+    <div class="row" data-tab="share">
+      <label for="codeIn">Load a code</label>
+      <input id="codeIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a code here">
+      <div class="opts"><button class="opt" id="loadCode" type="button">Load</button></div>
+      <p class="note" id="loadNote" hidden></p>
+    </div>
+    <div class="row" data-tab="share" id="savedRow">
+      <span class="lab">Saved on this device</span>
+      <div class="opts" id="savedList"></div>
+      <div class="opts"><button class="opt" id="saveBtn" type="button">Save this companion</button></div>
+    </div>
+  </div>
+</section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -104,18 +250,132 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const rand = (a, b) => a + Math.random() * (b - a);
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const el = (tag, attrs, text) => { const n = document.createElement(tag); if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
 
-const stage = $('stage'), cam = $('cam'), sees = $('sees'), overlay = $('overlay');
+const wrap = $('stageWrap'), stage = $('stage'), cam = $('cam'), sees = $('sees'), overlay = $('overlay'), hint = $('hint');
 const stateText = $('stateText'), subText = $('subText'), meterFill = $('meterFill'), meterNum = $('meterNum');
-const notice = $('notice'), noticeText = $('noticeText');
-const startPanel = $('startPanel'), livePanel = $('livePanel'), wakeBtn = $('wakeBtn');
+const notice = $('notice'), noticeText = $('noticeText'), builder = $('builder'), panel = $('panel'), nameInput = $('nameInput');
+const startPanel = $('startPanel'), livePanel = $('livePanel'), wakeBtn = $('wakeBtn'), camBtn = $('camBtn');
 
 function tell(msg) { noticeText.textContent = msg; notice.hidden = false; }
 $('noticeClose').onclick = () => { notice.hidden = true; };
 
 if (!window.THREE) { tell('The 3D drawing library did not load. Check the internet connection and reload the page.'); return; }
 
-/* ---------- a springy follower: everything that moves on Ollo rides one of these ---------- */
+/* ---------- what can be changed: every setting is a small whole number, so a whole companion fits in a short code ---------- */
+const STEPS = 34;
+const SHELL = [['Ceramic', '#ece6dc'], ['Snow', '#f7f8fa'], ['Graphite', '#3a4150'], ['Midnight', '#1f2a44'], ['Sand', '#d9c2a0'], ['Coral', '#f0826c'], ['Sunflower', '#f2c14e'], ['Mint', '#9fdcc0'], ['Sky', '#8fc4f0'], ['Lilac', '#b9a8ee'], ['Rose', '#f2a7c0'], ['Olive', '#7d8c5a']];
+const TRIM = [['Slate', '#2a3348'], ['Black', '#15171c'], ['Steel', '#7b8698'], ['Copper', '#b06a44'], ['Gold', '#c9a24a'], ['White', '#e9edf2'], ['Teal', '#1f6f73'], ['Berry', '#8c2f5a']];
+const GLOW = [['Sky', '#79d2ff'], ['Amber', '#ffb648'], ['Violet', '#b7a2ff'], ['Mint', '#6ff0c0'], ['Pink', '#ff8fc0'], ['Lime', '#c6f25a'], ['White', '#f2f6ff'], ['Red', '#ff6b5e'], ['Aqua', '#4fe3e8'], ['Gold', '#ffd84d']];
+const TINT = [['Navy', ['#0a101d', '#152038']], ['Black', ['#050608', '#12141a']], ['Plum', ['#160a1e', '#2a1638']], ['Forest', ['#06140f', '#11281f']], ['Cocoa', ['#170d08', '#2c1b12']]];
+const sl = (key, tab, label, a, b, def, more) => Object.assign({ type: 'slider', key, tab, label, ends: [a, b], def }, more);
+const ch = (key, tab, label, opts, def, more) => Object.assign({ type: 'choice', key, tab, label, opts, def }, more);
+const co = (key, tab, label, opts, def, more) => Object.assign({ type: 'color', key, tab, label, opts, def }, more);
+const hd = (tab, label) => ({ type: 'head', tab, label });
+const SCHEMA = [   // order here is only the order on screen; CODE below fixes the order inside a share code
+  co('shell', 'body', 'Shell colour', SHELL, 'Ceramic'),
+  co('trim', 'body', 'Trim colour', TRIM, 'Slate'),
+  sl('finish', 'body', 'Finish', 'Glossy', 'Matte', 0.3),
+  sl('headSize', 'body', 'Head size', 'Small', 'Big', 0.5),
+  sl('headShape', 'body', 'Head shape', 'Tall', 'Wide', 0.5),
+  sl('neck', 'body', 'Neck', 'Short', 'Long', 0, { r: [0, 0.7] }),
+  sl('bodySize', 'body', 'Body size', 'Small', 'Big', 0.5),
+  sl('bodyShape', 'body', 'Body shape', 'Slim', 'Chubby', 0.5),
+  ch('ears', 'body', 'Ears', ['Fins', 'Antennas', 'Round', 'Pointy', 'None'], 'Fins'),
+  sl('earLen', 'body', 'Ear size', 'Small', 'Big', 0.5),
+  ch('arms', 'body', 'Arms', ['None', 'Small', 'Big'], 'Small'),
+  ch('chest', 'body', 'Chest light', ['Round', 'Heart', 'Off'], 'Round'),
+
+  ch('eyeShape', 'face', 'Eye shape', ['Tall', 'Round', 'Wide', 'Square'], 'Tall'),
+  sl('eyeSize', 'face', 'Eye size', 'Small', 'Big', 0.5),
+  sl('eyeGap', 'face', 'Eye spacing', 'Close', 'Far apart', 0.5),
+  ch('pupil', 'face', 'Pupils', ['Dot', 'Sparkle', 'None'], 'Dot'),
+  sl('pupilSize', 'face', 'Pupil size', 'Small', 'Big', 0.5),
+  ch('mouth', 'face', 'Mouth', ['Smile', 'Cat', 'Dot', 'None'], 'Smile'),
+  sl('cheeks', 'face', 'Rosy cheeks', 'Never', 'Always', 0.5),
+  sl('lids', 'face', 'Eyelids', 'Wide open', 'Dreamy', 0.09, { r: [0, 0.6] }),
+  sl('screen', 'face', 'Face screen size', 'Small', 'Big', 0.47),
+  sl('screenRound', 'face', 'Face screen corners', 'Boxy', 'Round', 0.72),
+  co('tint', 'face', 'Face screen tint', TINT, 'Navy'),
+  co('colSeek', 'face', 'Eye colour while searching', GLOW, 'Sky', { demo: 'search' }),
+  co('colLock', 'face', 'Eye colour when focused on someone', GLOW, 'Amber', { demo: 'focus' }),
+  co('colLost', 'face', 'Eye colour when it loses you', GLOW, 'Violet', { demo: 'lost' }),
+
+  sl('energy', 'moves', 'Energy', 'Calm', 'Bouncy', 0.5),
+  sl('speed', 'moves', 'Reaction speed', 'Slow', 'Quick', 0.5, { demo: 'focus' }),
+  sl('follow', 'moves', 'Follows you with', 'Eyes only', 'Whole head', 0.5, { demo: 'focus' }),
+  sl('tilt', 'moves', 'Head tilt', 'None', 'A lot', 0.15, { demo: 'focus' }),
+  sl('blink', 'moves', 'Blinking', 'Rarely', 'Often', 0.5),
+  ch('wave', 'moves', 'Waves hello', ['On', 'Off'], 'On'),
+
+  sl('cheer', 'mind', 'Cheerfulness', 'Gloomy', 'Sunny', 0.5, { demo: 'focus' }),
+  sl('warmth', 'mind', 'Friendliness', 'Reserved', 'Affectionate', 0.5, { demo: 'focus' }),
+  sl('shy', 'mind', 'Shyness', 'Bold', 'Shy', 0.06, { demo: 'focus' }),
+  sl('sensitive', 'mind', 'Sensitivity', 'Steady', 'Sensitive', 0.5),
+  sl('humor', 'mind', 'Playfulness', 'Serious', 'Silly', 0.5),
+  sl('caring', 'mind', 'Caring', 'Matter-of-fact', 'Very caring', 0.5),
+  sl('curiosity', 'mind', 'Curiosity', 'Lazy', 'Restless', 0.5, { demo: 'search' }),
+  sl('patience', 'mind', 'Patience when nobody is around', 'Bored fast', 'Never bored', 0.5),
+  sl('warmup', 'mind', 'Warming up to someone', 'Instant', 'Slow', 0.47, { demo: 'focus' }),
+  sl('loyal', 'mind', 'With several people', 'Looks at everyone', 'Stays with one', 0.5),
+  sl('missing', 'mind', 'When you leave', 'Shrugs it off', 'Misses you', 0.47, { demo: 'lost' }),
+  sl('space', 'mind', 'When you come close', 'Leans in', 'Backs away', 0.5),
+
+  hd('talk', 'How it talks'),
+  sl('replyLen', 'talk', 'Answer length', 'A few words', 'A few sentences', 0.3),
+  sl('formal', 'talk', 'Tone', 'Casual', 'Formal', 0.3),
+  sl('questions', 'talk', 'Asks you questions', 'Rarely', 'Often', 0.4),
+  ch('lang', 'talk', 'Language', ['Auto', 'English', 'Hebrew'], 'Auto'),
+  hd('talk', 'Its voice'),
+  ch('speakOn', 'talk', 'Speaks its answers aloud', ['On', 'Off'], 'On'),
+  ch('speakVoice', 'talk', 'Speaking voice', ['Buttery', 'Airy', 'Glassy', 'Rounded'], 'Buttery', { demo: 'speak' }),
+  sl('talkRate', 'talk', 'Speaking speed', 'Slow', 'Fast', 0.5, { demo: 'speak' }),
+  ch('voice', 'talk', 'Little sounds', ['Chirp', 'Bubble', 'Robot'], 'Chirp', { demo: 'sound' }),
+  sl('pitch', 'talk', 'Sound pitch', 'Low', 'High', 0.5, { demo: 'sound' }),
+  sl('chatty', 'talk', 'Chirps on its own', 'Quiet', 'Often', 0.25),
+];
+const CODE = ['shell', 'trim', 'finish', 'headSize', 'headShape', 'neck', 'bodySize', 'bodyShape', 'ears', 'earLen', 'arms', 'chest',
+  'eyeShape', 'eyeSize', 'eyeGap', 'pupil', 'pupilSize', 'mouth', 'cheeks', 'lids', 'screen', 'screenRound', 'tint', 'colSeek', 'colLock', 'colLost',
+  'energy', 'speed', 'follow', 'tilt', 'blink', 'curiosity', 'patience', 'warmup', 'loyal', 'missing', 'warmth', 'shy', 'space', 'wave', 'voice', 'pitch', 'chatty',
+  'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate'];   // add new settings at the end only
+const TABS = [['start', 'Start'], ['body', 'Body'], ['face', 'Face'], ['moves', 'Moves'], ['mind', 'Personality'], ['talk', 'Talk'], ['share', 'Share']];
+const BY = {};
+SCHEMA.forEach(it => { if (it.type !== 'head') BY[it.key] = it; });
+const PARAMS = CODE.map(k => BY[k]);
+const optName = o => (Array.isArray(o) ? o[0] : o);
+const toInt = (it, v) => (it.type === 'slider' ? Math.round(clamp(v, 0, 1) * STEPS) : Math.max(0, it.opts.findIndex(o => optName(o) === v)));
+const make = over => { const c = {}; PARAMS.forEach(it => { c[it.key] = toInt(it, it.key in over ? over[it.key] : it.def); }); return c; };
+const PRESETS = [
+  { name: 'Ollo', over: {} },
+  { name: 'Pixel', over: { cheer: 0.9, sensitive: 0.7, humor: 0.95, caring: 0.5, questions: 0.8, replyLen: 0.35, formal: 0, speakVoice: 'Airy', talkRate: 0.75, shell: 'Sunflower', trim: 'Black', finish: 0.15, headSize: 0.75, bodySize: 0.2, ears: 'Antennas', earLen: 0.7, arms: 'Big', eyeShape: 'Round', eyeSize: 0.75, pupil: 'Sparkle', colSeek: 'Aqua', colLock: 'Pink', colLost: 'White', energy: 0.95, speed: 0.9, follow: 0.8, tilt: 0.4, blink: 0.7, curiosity: 0.9, patience: 0.2, warmup: 0.1, loyal: 0.2, missing: 0.7, warmth: 0.95, shy: 0, space: 0.1, pitch: 0.8, chatty: 0.75 } },
+  { name: 'Moss', over: { cheer: 0.55, sensitive: 0.8, humor: 0.3, caring: 0.95, questions: 0.3, replyLen: 0.2, formal: 0.3, speakVoice: 'Rounded', talkRate: 0.3, shell: 'Mint', trim: 'Teal', finish: 0.6, headShape: 0.7, bodyShape: 0.75, ears: 'Round', arms: 'Small', chest: 'Heart', eyeShape: 'Wide', eyeGap: 0.6, mouth: 'Dot', cheeks: 0.9, lids: 0.2, tint: 'Forest', colSeek: 'Mint', colLock: 'Gold', colLost: 'Sky', energy: 0.3, speed: 0.3, follow: 0.3, tilt: 0.5, curiosity: 0.3, patience: 0.75, warmup: 0.85, loyal: 0.85, missing: 0.85, warmth: 0.55, shy: 0.85, space: 0.9, wave: 'Off', voice: 'Bubble', pitch: 0.6, chatty: 0.1 } },
+  { name: 'Vigil', over: { cheer: 0.3, sensitive: 0.1, humor: 0.05, caring: 0.3, questions: 0.1, replyLen: 0.15, formal: 0.9, speakVoice: 'Glassy', talkRate: 0.55, shell: 'Graphite', trim: 'Steel', finish: 0.8, headShape: 0.65, neck: 0.12, bodySize: 0.65, bodyShape: 0.55, ears: 'None', arms: 'None', chest: 'Off', eyeShape: 'Square', eyeSize: 0.4, eyeGap: 0.55, pupil: 'None', mouth: 'None', cheeks: 0, lids: 0.15, screen: 0.6, screenRound: 0.2, tint: 'Black', colSeek: 'Aqua', colLock: 'Lime', colLost: 'Amber', energy: 0.1, speed: 0.75, follow: 0.9, tilt: 0, blink: 0.15, curiosity: 0.6, patience: 1, warmup: 0.3, loyal: 1, missing: 0.25, warmth: 0.15, shy: 0, space: 0.5, wave: 'Off', voice: 'Robot', pitch: 0.2, chatty: 0 } },
+  { name: 'Dozy', over: { cheer: 0.5, sensitive: 0.4, humor: 0.5, caring: 0.6, questions: 0.2, replyLen: 0.2, formal: 0.2, speakVoice: 'Rounded', talkRate: 0.1, shell: 'Lilac', trim: 'White', finish: 0.5, headSize: 0.6, bodyShape: 0.8, ears: 'Fins', earLen: 0.9, eyeShape: 'Wide', eyeSize: 0.6, lids: 0.6, tint: 'Plum', colSeek: 'Violet', colLock: 'Pink', colLost: 'Sky', energy: 0.12, speed: 0.15, follow: 0.4, tilt: 0.6, blink: 0.8, curiosity: 0.15, patience: 0.1, warmup: 0.7, missing: 0.4, warmth: 0.6, shy: 0.3, voice: 'Bubble', pitch: 0.25, chatty: 0.15 } },
+  { name: 'Miso', over: { cheer: 0.6, sensitive: 0.6, humor: 0.75, caring: 0.3, questions: 0.7, replyLen: 0.3, formal: 0.2, speakVoice: 'Airy', talkRate: 0.6, shell: 'Snow', trim: 'Copper', headShape: 0.6, bodySize: 0.35, ears: 'Pointy', earLen: 0.6, arms: 'None', chest: 'Heart', eyeShape: 'Tall', eyeSize: 0.65, pupil: 'Sparkle', pupilSize: 0.3, mouth: 'Cat', cheeks: 0.8, tint: 'Cocoa', colSeek: 'Gold', colLock: 'Lime', colLost: 'Pink', energy: 0.6, speed: 0.8, follow: 0.35, tilt: 0.9, curiosity: 0.85, patience: 0.3, warmup: 0.6, loyal: 0.15, missing: 0.1, warmth: 0.5, shy: 0.2, space: 0.8, wave: 'Off', pitch: 0.7, chatty: 0.4 } },
+];
+const NAMES = ['Pip', 'Nova', 'Bolt', 'Mochi', 'Zuzu', 'Tiko', 'Lumi', 'Bix', 'Kiki', 'Roo', 'Juno', 'Echo', 'Dot', 'Nori'];
+let cfg = make({}), name = 'Ollo';
+const val = key => cfg[key] / STEPS;
+const pick = key => optName(BY[key].opts[cfg[key]]);
+const colour = key => BY[key].opts[cfg[key]][1];
+const cleanName = s => Array.from(String(s).replace(/[\u0000-\u001f\u007f<>]/g, '')).slice(0, 14).join('').trim();
+
+function encode() {
+  const bytes = new TextEncoder().encode(name);
+  return 'c1-' + PARAMS.map(it => cfg[it.key].toString(36)).join('') + '-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+function decode(str) {
+  const m = /^#?c1-([0-9a-z]+)(?:-([0-9a-f]*))?$/.exec(String(str || '').trim().toLowerCase());
+  if (!m) return null;
+  const out = {};
+  PARAMS.forEach((it, i) => { const n = parseInt(m[1][i], 36); out[it.key] = Number.isFinite(n) ? clamp(n, 0, it.type === 'slider' ? STEPS : it.opts.length - 1) : toInt(it, it.def); });
+  let nm = '';
+  try { const hex = m[2] || '', bytes = new Uint8Array(hex.length >> 1); for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16); nm = new TextDecoder().decode(bytes); } catch (err) {}
+  return { cfg: out, name: cleanName(nm) || 'Companion' };
+}
+
+/* ---------- a springy follower: everything that moves on the companion rides one of these ---------- */
 class Spring {
   constructor(w, z, x = 0) { this.w = w; this.z = z; this.x = x; this.v = 0; this.t = x; }
   step(dt) {
@@ -125,8 +385,9 @@ class Spring {
   }
 }
 
-/* ---------- the face: drawn on a canvas, shown on the curved visor ---------- */
+/* ---------- the face: drawn on a canvas, shown on the curved screen ---------- */
 const COL = { seek: [121, 210, 255], lock: [255, 182, 72], lost: [183, 162, 255], sleep: [104, 136, 178] };
+const F = { w: 176, h: 198, r: 80, gap: 186, pupil: 'Dot', pupilSize: 1, mouth: 'Smile', corner: 196, tint: TINT[0][1] };   // face style, set by apply()
 const FW = 1024, FH = 512;
 const faceCv = document.createElement('canvas'); faceCv.width = FW; faceCv.height = FH;
 const fx = faceCv.getContext('2d');
@@ -138,12 +399,13 @@ function rr(c, x, y, w, h, r) {
 }
 
 function drawEye(c, side, f, rgb) {
-  const s = f.scale, w = 176 * s, h = 198 * s;
-  const cx = FW / 2 + side * 186 + f.gx * 26, cy = 224 - f.gy * 20;
+  const s = f.scale, w = F.w * s, h = F.h * s, bare = F.pupil === 'None';
+  const gap = Math.min(Math.max(F.gap, w / 2 + 14), FW / 2 - w / 2 - 64);
+  const cx = FW / 2 + side * gap + f.gx * (bare ? 44 : 26), cy = 224 - f.gy * (bare ? 30 : 20);
   const top = cy - h / 2, bot = cy + h / 2;
-  const halo = c.createRadialGradient(cx, cy, 36, cx, cy, 220 * s);
+  const halo = c.createRadialGradient(cx, cy, h * 0.18, cx, cy, h * 1.12);
   halo.addColorStop(0, `rgba(${rgb},${0.3 * f.bright})`); halo.addColorStop(1, `rgba(${rgb},0)`);
-  c.fillStyle = halo; c.fillRect(cx - 230 * s, cy - 230 * s, 460 * s, 460 * s);
+  c.fillStyle = halo; c.fillRect(cx - h * 1.2, cy - h * 1.2, h * 2.4, h * 2.4);
 
   const yT = top - 14 + f.lidTop * (h + 14), yB = bot + 14 - f.lidBot * (h + 14);
   if (yB - yT < 18) {                                   // closed: a single curved line
@@ -153,62 +415,78 @@ function drawEye(c, side, f, rgb) {
     return;
   }
   c.save();
-  const sl = f.slant * h * 0.16, yL = yT + side * sl, yR = yT - side * sl, bulge = f.lidBot * h * 0.55;
+  const sl2 = f.slant * h * 0.16, yL = yT - side * sl2, yR = yT + side * sl2, bulge = f.lidBot * h * 0.55;
   const x0 = cx - w * 0.8, x1 = cx + w * 0.8;
   c.beginPath(); c.moveTo(x0, yL); c.quadraticCurveTo(cx, yT - h * 0.05, x1, yR);
   c.lineTo(x1, yB + bulge * 0.5); c.quadraticCurveTo(cx, yB - bulge, x0, yB + bulge * 0.5); c.closePath(); c.clip();
 
-  rr(c, cx - w / 2, top, w, h, 80 * s);
-  const eg = c.createRadialGradient(cx - w * 0.12, cy - h * 0.22, 8, cx, cy, h * 0.66);
+  rr(c, cx - w / 2, top, w, h, F.r * s);
+  const eg = c.createRadialGradient(cx - w * 0.12, cy - h * 0.22, 8, cx, cy, Math.max(w, h) * 0.66);
   eg.addColorStop(0, `rgb(${f.col.map(v => Math.round(lerp(v, 255, 0.6))).join(',')})`); eg.addColorStop(1, `rgb(${rgb})`);
   c.globalAlpha = f.bright; c.fillStyle = eg; c.fill(); c.globalAlpha = 1;
 
-  const pr = 41 * s * f.pupil, mx = Math.max(2, w / 2 - pr - 9), my = Math.max(2, h / 2 - pr - 9);
-  const px = cx + clamp(f.gx * 46 - side * f.verg, -mx, mx), py = cy - clamp(f.gy * 48, -my, my);
-  c.beginPath(); c.arc(px, py, pr + 13, 0, TAU); c.fillStyle = 'rgba(8,14,26,.16)'; c.fill();
-  c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fillStyle = '#070b14'; c.fill();
-  c.beginPath(); c.arc(px - pr * 0.36, py - pr * 0.4, pr * 0.3, 0, TAU); c.fillStyle = 'rgba(255,255,255,.95)'; c.fill();
-  c.beginPath(); c.arc(px + pr * 0.42, py + pr * 0.36, pr * 0.13, 0, TAU); c.fillStyle = 'rgba(255,255,255,.7)'; c.fill();
+  if (!bare) {
+    const spark = F.pupil === 'Sparkle';
+    const pr = Math.min(0.215 * Math.min(w, h) * f.pupil * F.pupilSize * (spark ? 1.2 : 1), Math.min(w, h) / 2 - 8);
+    const mx = Math.max(2, w / 2 - pr - 9), my = Math.max(2, h / 2 - pr - 9);
+    const px = cx + clamp(f.gx * 46 - side * f.verg, -mx, mx), py = cy - clamp(f.gy * 48, -my, my);
+    c.beginPath(); c.arc(px, py, pr + 13, 0, TAU); c.fillStyle = 'rgba(8,14,26,.16)'; c.fill();
+    c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fillStyle = '#070b14'; c.fill();
+    c.beginPath(); c.arc(px - pr * 0.36, py - pr * 0.4, pr * (spark ? 0.38 : 0.3), 0, TAU); c.fillStyle = 'rgba(255,255,255,.95)'; c.fill();
+    c.beginPath(); c.arc(px + pr * 0.42, py + pr * 0.36, pr * (spark ? 0.2 : 0.13), 0, TAU); c.fillStyle = 'rgba(255,255,255,.7)'; c.fill();
+    if (spark) { c.beginPath(); c.arc(px - pr * 0.5, py + pr * 0.42, pr * 0.1, 0, TAU); c.fill(); }
+  }
   c.restore();
 }
 
 function drawFace(f) {
-  const c = fx, rgb = f.col.map(v => Math.round(v)).join(',');
+  const c = fx, rgb = f.col.map(v => Math.round(v)).join(','), R = F.corner;
   c.clearRect(0, 0, FW, FH);
-  rr(c, 12, 12, FW - 24, FH - 24, 196);
-  const g = c.createLinearGradient(0, 0, 0, FH); g.addColorStop(0, '#0a101d'); g.addColorStop(1, '#152038');
+  rr(c, 12, 12, FW - 24, FH - 24, R);
+  const g = c.createLinearGradient(0, 0, 0, FH); g.addColorStop(0, F.tint[0]); g.addColorStop(1, F.tint[1]);
   c.fillStyle = g; c.fill();
   c.save(); c.clip();
   const gl = c.createRadialGradient(FW / 2 + f.gx * 30, 240, 20, FW / 2, 240, 470);
   gl.addColorStop(0, `rgba(${rgb},${0.14 * f.bright})`); gl.addColorStop(1, `rgba(${rgb},0)`);
   c.fillStyle = gl; c.fillRect(0, 0, FW, FH);
   if (f.blush > 0.02) for (const side of [-1, 1]) {
-    const bx = FW / 2 + side * 318 + f.gx * 18, by = 346 - f.gy * 12;
-    const b = c.createRadialGradient(bx, by, 4, bx, by, 60); b.addColorStop(0, `rgba(255,118,134,${0.5 * f.blush})`); b.addColorStop(1, 'rgba(255,118,134,0)');
+    const gap = Math.max(F.gap, F.w / 2 + 14);
+    const bx = clamp(FW / 2 + side * (gap + F.w * 0.5 + 44), 70, FW - 70) + f.gx * 18;
+    const by = Math.min(224 + F.h * 0.5 + 23, 400) - f.gy * 12;
+    const b = c.createRadialGradient(bx, by, 4, bx, by, 60); b.addColorStop(0, `rgba(255,118,134,${0.5 * Math.min(1, f.blush)})`); b.addColorStop(1, 'rgba(255,118,134,0)');
     c.save(); c.translate(bx, by); c.scale(1, 0.55); c.translate(-bx, -by); c.fillStyle = b; c.fillRect(bx - 70, by - 70, 140, 140); c.restore();
   }
   drawEye(c, -1, f, rgb); drawEye(c, 1, f, rgb);
-  const mx = FW / 2 + f.gx * 16, my = 402 - f.gy * 10;
-  c.lineCap = 'round';
-  if (f.mouthOpen > 0.12) {
-    c.beginPath(); c.ellipse(mx, my + 2, 15 + 9 * f.mouthOpen, 5 + 19 * f.mouthOpen, 0, 0, TAU);
-    c.fillStyle = `rgba(${rgb},${0.9 * f.bright})`; c.fill();
-  } else {
-    const mw = 30 + 22 * Math.max(0, f.smile);
-    c.beginPath(); c.moveTo(mx - mw, my - f.smile * 6);
-    c.quadraticCurveTo(mx + f.wry * 16, my + f.smile * 30, mx + mw, my - f.smile * 6 - f.wry * 8);
-    c.lineWidth = 10; c.strokeStyle = `rgba(${rgb},${0.9 * f.bright})`; c.stroke();
+  const mx = FW / 2 + f.gx * 16, my = clamp(224 + F.h * 0.5 + 78, 380, 440) - f.gy * 10, ink = `rgba(${rgb},${0.9 * f.bright})`;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (F.mouth !== 'None') {
+    if (f.mouthOpen > 0.12) {
+      c.beginPath(); c.ellipse(mx, my + 2, 15 + 9 * f.mouthOpen, 5 + 19 * f.mouthOpen, 0, 0, TAU); c.fillStyle = ink; c.fill();
+    } else if (F.mouth === 'Dot') {
+      c.beginPath(); c.ellipse(mx, my, 10 + 6 * Math.max(0, f.smile), 7, 0, 0, TAU); c.fillStyle = ink; c.fill();
+    } else if (F.mouth === 'Cat') {
+      const mw = 24 + 10 * Math.max(0, f.smile), dip = 8 + 16 * f.smile;
+      c.beginPath(); c.moveTo(mx - mw * 2, my - dip * 0.3); c.quadraticCurveTo(mx - mw, my + dip, mx, my - 2);
+      c.quadraticCurveTo(mx + mw, my + dip, mx + mw * 2, my - dip * 0.3 - f.wry * 8); c.lineWidth = 9; c.strokeStyle = ink; c.stroke();
+    } else {
+      const mw = 30 + 22 * Math.max(0, f.smile);
+      c.beginPath(); c.moveTo(mx - mw, my - f.smile * 6);
+      c.quadraticCurveTo(mx + f.wry * 16, my + f.smile * 30, mx + mw, my - f.smile * 6 - f.wry * 8);
+      c.lineWidth = 10; c.strokeStyle = ink; c.stroke();
+    }
   }
   const sh = c.createLinearGradient(0, 0, FW * 0.5, FH);
   sh.addColorStop(0, 'rgba(255,255,255,.11)'); sh.addColorStop(0.34, 'rgba(255,255,255,.035)'); sh.addColorStop(0.345, 'rgba(255,255,255,0)');
   c.fillStyle = sh; c.fillRect(0, 0, FW, FH);
   c.restore();
-  rr(c, 12, 12, FW - 24, FH - 24, 196); c.lineWidth = 14; c.strokeStyle = '#04070d'; c.stroke();
-  rr(c, 21, 21, FW - 42, FH - 42, 188); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.13)'; c.stroke();
+  rr(c, 12, 12, FW - 24, FH - 24, R); c.lineWidth = 14; c.strokeStyle = '#04070d'; c.stroke();
+  rr(c, 21, 21, FW - 42, FH - 42, Math.max(8, R - 8)); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.13)'; c.stroke();
 }
 
-/* ---------- the body: a small ceramic bot built from simple shapes ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: true, alpha: true });
+/* ---------- the body: simple shapes built once; apply() sizes and colours them ---------- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: true, alpha: true }); }
+catch (err) { tell('This browser could not start 3D drawing, so the companion cannot be shown here. Try another browser.'); return; }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 const scene = new THREE.Scene();
@@ -221,43 +499,47 @@ const rimLight = new THREE.DirectionalLight(lin(0x7fb0ff), 1.1); rimLight.positi
 const fillLight = new THREE.DirectionalLight(lin(0xffffff), 0.22); fillLight.position.set(-4, -1, 5); scene.add(fillLight);
 
 const shellMat = new THREE.MeshPhysicalMaterial({ color: lin(0xece6dc), roughness: 0.4, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.22 });
-const darkMat = new THREE.MeshStandardMaterial({ color: lin(0x2a3348), roughness: 0.5, metalness: 0.25 });
-const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const trimMat = new THREE.MeshStandardMaterial({ color: lin(0x2a3348), roughness: 0.5, metalness: 0.25 });
+const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+const ball = (r, mat, w = 20, h = 16) => new THREE.Mesh(new THREE.SphereGeometry(r, w, h), mat);
 
 const rig = new THREE.Group(); scene.add(rig);
-
 const profile = [];
 for (let i = 0; i <= 36; i++) { const t = i / 36; profile.push(new THREE.Vector2(Math.pow(Math.sin(Math.PI * Math.pow(t, 0.82)), 0.62) + 1e-4, lerp(-0.95, 0.95, t))); }
-const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 56), shellMat); body.position.y = -1.9; body.scale.set(0.86, 0.84, 0.78); rig.add(body);
-const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.44, 28), darkMat); neck.position.y = -1.08; rig.add(neck);
-const chestRing = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 16), darkMat); chestRing.scale.z = 0.35; chestRing.position.set(0, -1.67, 0.672); rig.add(chestRing);
-const chest = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), glowMat); chest.scale.z = 0.5; chest.position.set(0, -1.67, 0.69); rig.add(chest);
+const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 56), shellMat); rig.add(body);
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.44, 28), trimMat); rig.add(neck);
+const chestRing = ball(0.21, trimMat, 24); chestRing.scale.z = 0.35; rig.add(chestRing);
+const chest = ball(0.15, glowMat, 24); chest.scale.z = 0.5; rig.add(chest);
+const heartShape = new THREE.Shape();
+heartShape.moveTo(0, -0.45); heartShape.bezierCurveTo(-0.9, 0.1, -0.45, 0.75, 0, 0.3); heartShape.bezierCurveTo(0.45, 0.75, 0.9, 0.1, 0, -0.45);
+const heart = new THREE.Mesh(new THREE.ShapeGeometry(heartShape, 20), glowMat); heart.rotation.x = -0.49; rig.add(heart);
 
-function makeArm(side) {
-  const pivot = new THREE.Group(); pivot.position.set(side * 0.69, -1.54, 0.02);
-  const arm = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), shellMat); arm.scale.set(0.15, 0.38, 0.18); arm.position.y = -0.33; pivot.add(arm);
+function makeArm() {
+  const pivot = new THREE.Group();
+  const arm = ball(1, shellMat); arm.scale.set(0.15, 0.38, 0.18); arm.position.y = -0.33; pivot.add(arm);
   rig.add(pivot); return pivot;
 }
-const armL = makeArm(-1), armR = makeArm(1);
+const armL = makeArm(), armR = makeArm();
 
-const head = new THREE.Group(); head.rotation.order = 'YXZ'; head.position.y = -0.95; rig.add(head);
-const skull = new THREE.Group(); skull.position.y = 0.95; skull.scale.set(1.14, 0.98, 1); head.add(skull);
-skull.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), shellMat));
+const head = new THREE.Group(); head.rotation.order = 'YXZ'; rig.add(head);
+const skull = new THREE.Group(); skull.position.y = 0.95; head.add(skull);
+skull.add(ball(1, shellMat, 64, 48));
 const faceTex = new THREE.CanvasTexture(faceCv); faceTex.encoding = THREE.sRGBEncoding; faceTex.generateMipmaps = false; faceTex.minFilter = THREE.LinearFilter;
-const VW = 1.85, VH = 1.0, VC = 0.12;                 // visor width, height and drop below the head's midline, in radians
-const visor = new THREE.Mesh(
-  new THREE.SphereGeometry(1.012, 48, 24, Math.PI / 2 - VW / 2, VW, Math.PI / 2 + VC - VH / 2, VH),
-  new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false }));
+const visor = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: faceTex, transparent: true, depthWrite: false }));
 skull.add(visor);
 
 function makeEar(side) {
-  const root = new THREE.Group(); root.position.set(side * 1.03, 0.95 + 0.4, -0.04);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.16, 28), darkMat); hub.rotation.z = Math.PI / 2; root.add(hub);
+  const root = new THREE.Group(); head.add(root);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.16, 28), trimMat); hub.rotation.z = Math.PI / 2; root.add(hub);
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 20), glowMat); lamp.rotation.z = Math.PI / 2; lamp.position.x = side * 0.085; root.add(lamp);
-  const pivot = new THREE.Group(); pivot.position.x = side * 0.05; root.add(pivot);
-  const fin = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), shellMat); fin.scale.set(0.075, 0.38, 0.2); fin.position.y = 0.42; pivot.add(fin);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), glowMat); tip.position.y = 0.8; pivot.add(tip);
-  head.add(root); return pivot;
+  const pivot = new THREE.Group(); root.add(pivot);
+  const fins = new THREE.Group(), ant = new THREE.Group(), round = new THREE.Group(), pointy = new THREE.Group();
+  const fin = ball(1, shellMat); fin.scale.set(0.075, 0.38, 0.2); fin.position.y = 0.42; const finTip = ball(0.06, glowMat, 14, 10); finTip.position.y = 0.8; fins.add(fin, finTip);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.8, 12), trimMat); rod.position.y = 0.4; const antTip = ball(0.09, glowMat, 16, 12); antTip.position.y = 0.84; ant.add(rod, antTip);
+  const disc = ball(1, shellMat, 24); disc.scale.set(0.36, 0.36, 0.14); disc.position.y = 0.2; const inner = ball(1, trimMat, 20); inner.scale.set(0.22, 0.22, 0.06); inner.position.set(0, 0.2, 0.11); round.add(disc, inner);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.62, 28), shellMat); cone.scale.z = 0.55; cone.position.y = 0.2; const coneIn = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.38, 20), trimMat); coneIn.scale.z = 0.4; coneIn.position.set(0, 0.17, 0.1); pointy.add(cone, coneIn);
+  pivot.add(fins, ant, round, pointy);
+  return { side, root, pivot, hub, lamp, tips: [finTip, antTip], kinds: { Fins: fins, Antennas: ant, Round: round, Pointy: pointy } };
 }
 const earL = makeEar(-1), earR = makeEar(1);
 
@@ -266,19 +548,101 @@ const floorCv = document.createElement('canvas'); floorCv.width = floorCv.height
   g.addColorStop(0, 'rgba(2,5,12,.75)'); g.addColorStop(0.36, 'rgba(2,5,12,.3)'); g.addColorStop(0.42, 'rgba(150,180,255,.09)'); g.addColorStop(1, 'rgba(150,180,255,0)');
   c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(floorCv), transparent: true, depthWrite: false }));
-floor.rotation.x = -Math.PI / 2; floor.position.y = -2.71; scene.add(floor);
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
 
-let W = 1, H = 1, pitch0 = 0;
+/* ---------- attention and motion state (defined before apply() because settings tune it) ---------- */
+const B = { state: 'asleep', t: 0, target: null, focus: 0, msg: 'Oh, hello', glance: null, nextGlance: 0, rival: null, rivalT: 0, avert: null, nextAvert: 0, tiltSide: 0, tiltNext: 0,
+  micro: { yaw: 0, pitch: 0, next: 0 }, scan: { phase: 0, yaw: 0, pitch: 0, next: 0 }, lost: { yaw: 0, pitch: 0, dir: 0 } };
+const tg = { headYaw: 0, headPitch: -0.24, headRoll: 0, gazeYaw: 0, gazePitch: -0.3, lean: 0, lidTop: 1, lidBot: 0, slant: 0, scale: 1, pupil: 1,
+  smile: 0.15, wry: 0, mouthOpen: 0, blush: 0, earL: 2.55, earR: 2.7, earFL: 0, earFR: 0, bright: 0.7, closedCurve: 1, sway: 0.5, hop: 0, col: COL.sleep, dist: 1.2 };
+const sp = { headYaw: new Spring(6.5, 0.8), headPitch: new Spring(6.5, 0.85, -0.24), headRoll: new Spring(5, 0.6), gazeYaw: new Spring(30, 0.9), gazePitch: new Spring(30, 0.9, -0.3),
+  lean: new Spring(6, 0.55), scale: new Spring(18, 0.4, 1), earL: new Spring(13, 0.3, 2.55), earR: new Spring(13, 0.3, 2.7), earFL: new Spring(10, 0.4), earFR: new Spring(10, 0.4),
+  armL: new Spring(11, 0.55, -0.12), armR: new Spring(11, 0.55, 0.12) };
+const look = { lidTop: 1, lidBot: 0, slant: 0, pupil: 1, smile: 0.15, wry: 0, mouthOpen: 0, blush: 0, bright: 0.7, closedCurve: 1, sway: 0.5, hop: 0, verg: 4, col: COL.sleep.slice() };
+const blink = { t: -1, next: 3, twice: false }, wave = { t0: -99, side: 1 };
+const K = {};
+const M = { happy: 0.5, set: false, emote: null, emoteUntil: 0, talking: false, talkUntil: 0, thinking: false, listening: false, attendUntil: 0 };   // mood and conversation state                                                                    // character numbers, set by apply()
+const G = { top: 1.3, bottom: -2.7, halfW: 1.64, headY: 0, sy: 0.84, arms: true };   // size of the built body, for framing the view
+const E = { base: 0, k: 1, kx: 1 };                                              // how ears of the chosen kind move
+
+let W = 1, H = 1, pitch0 = 0, visorSize = -1;
+const view = { d: 10, ty: -0.7, set: false }, viewT = { d: 10, ty: -0.7 };
 function fit() {
-  W = stage.clientWidth || window.innerWidth; H = stage.clientHeight || window.innerHeight;
+  W = wrap.clientWidth || window.innerWidth; H = wrap.clientHeight || window.innerHeight;
   renderer.setSize(W, H, false);
-  const asp = W / H, th = Math.tan(15 * Math.PI / 180);
-  const d = Math.max((3.3 / 0.92) / (2 * th * asp), 5.3 / (2 * th)), tall = 2 * th * d;
-  const ty = asp < 1 ? -0.76 - 0.035 * tall : -0.72;
-  camera.aspect = asp; camera.position.set(0, ty, d); camera.lookAt(0, ty, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  pitch0 = Math.atan2(ty, d);                         // looking "at you" means looking at the virtual camera
+  const asp = W / H, th = Math.tan(15 * Math.PI / 180), building = document.body.classList.contains('building');
+  const d = Math.max((2 * G.halfW / 0.9) / (2 * th * asp), (G.top - G.bottom) * 1.32 / (2 * th)), tall = 2 * th * d;
+  viewT.d = d; viewT.ty = (G.top + G.bottom) / 2 - 0.04 - (asp < 1 && !building ? 0.035 * tall : 0);
+  camera.aspect = asp; camera.updateProjectionMatrix();
+  if (!view.set) { view.d = viewT.d; view.ty = viewT.ty; view.set = true; }
 }
-window.addEventListener('resize', fit); fit();
+window.addEventListener('resize', fit);
+if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+
+function apply() {
+  /* colours and finish */
+  const fin = val('finish');
+  shellMat.color.copy(lin(colour('shell'))); shellMat.roughness = lerp(0.18, 0.85, fin); shellMat.clearcoat = lerp(0.9, 0.05, fin); shellMat.clearcoatRoughness = lerp(0.15, 0.5, fin);
+  trimMat.color.copy(lin(colour('trim')));
+  COL.seek = hexRgb(colour('colSeek')); COL.lock = hexRgb(colour('colLock')); COL.lost = hexRgb(colour('colLost'));
+  document.documentElement.style.setProperty('--lock', colour('colLock'));
+
+  /* head and neck */
+  const hs = lerp(0.8, 1.2, val('headSize')), wide = lerp(0.86, 1.14, val('headShape')), hx = 1.14 * wide, hy = 0.98 / Math.sqrt(wide), n = lerp(0, 0.6, val('neck'));
+  skull.scale.set(hx, hy, 1); head.scale.setScalar(hs); head.position.y = -0.95 + n;
+  neck.scale.y = (0.44 + n) / 0.44; neck.position.y = -1.08 + n / 2;
+  G.headY = head.position.y + hs * 0.95;
+
+  /* body, chest light, arms */
+  const bs = lerp(0.7, 1.3, val('bodySize')), bw = lerp(0.75, 1.25, val('bodyShape'));
+  const sx = 0.86 * bs * bw, sy = 0.84 * bs, sz = 0.78 * bs * bw, cy = -1.10 - 0.95 * sy, cz = 0.88 * sz, chY = cy + 0.274 * sy, chK = Math.min(1.2, bs);
+  body.scale.set(sx, sy, sz); body.position.y = cy; G.sy = sy;
+  chestRing.position.set(0, chY, cz - 0.016); chest.position.set(0, chY, cz + 0.004); heart.position.set(0, chY - 0.01, cz + 0.035);
+  chestRing.scale.set(chK, chK, 0.35 * chK); chest.scale.set(chK, chK, 0.5 * chK); heart.scale.setScalar(0.3 * chK);
+  const chestKind = pick('chest'); chestRing.visible = chest.visible = chestKind === 'Round'; heart.visible = chestKind === 'Heart';
+  const arms = pick('arms'); G.arms = arms !== 'None';
+  for (const [a, side] of [[armL, -1], [armR, 1]]) { a.visible = G.arms; a.position.set(side * 0.8 * sx, cy + 0.43 * sy, 0.02); a.scale.setScalar((arms === 'Big' ? 1.35 : 1) * Math.min(1.15, bs)); }
+  G.bottom = cy - 0.95 * sy; floor.position.y = G.bottom - 0.012; floor.scale.setScalar(clamp(sx / 0.86, 0.8, 1.4));
+
+  /* ears */
+  const kind = pick('ears'), onSide = kind === 'Fins' || kind === 'Antennas', len = lerp(0.55, 1.45, val('earLen')), big = lerp(0.8, 1.3, val('earLen'));
+  for (const e of [earL, earR]) {
+    e.root.visible = kind !== 'None';
+    for (const k in e.kinds) e.kinds[k].visible = k === kind;
+    e.hub.visible = e.lamp.visible = onSide;
+    if (onSide) { e.root.position.set(e.side * (hx * Math.sqrt(Math.max(0.05, 1 - (0.4 / hy) ** 2)) - 0.01), 0.95 + 0.4, -0.04); e.pivot.position.x = e.side * 0.05; e.pivot.scale.set(1, len, 1); e.tips.forEach(t => t.scale.set(1, 1 / len, 1)); }
+    else { e.root.position.set(e.side * hx * 0.6, 0.95 + hy * 0.76, 0); e.pivot.position.x = 0; e.pivot.scale.setScalar(big); }
+  }
+  E.base = onSide ? 0 : 0.62; E.k = onSide ? 1 : 0.2; E.kx = onSide ? 1 : 0.3;
+  const earTop = kind === 'None' ? hy : onSide ? 0.4 + 0.88 * len : hy * 0.76 + 0.55 * big;
+  G.top = head.position.y + hs * (0.95 + Math.max(hy, earTop));
+  G.halfW = Math.max(hs * (hx + (kind === 'None' ? 0.1 : onSide ? 0.5 : 0.25)), sx + (G.arms ? 0.3 : 0.05));
+
+  /* face screen and face style */
+  const v = lerp(0.78, 1.26, val('screen'));
+  if (v !== visorSize) { visorSize = v; visor.geometry.dispose(); visor.geometry = new THREE.SphereGeometry(1.012, 48, 24, Math.PI / 2 - 1.85 * v / 2, 1.85 * v, Math.PI / 2 + 0.12 - v / 2, v); }
+  const shape = { Tall: [176, 198, 80], Round: [188, 188, 94], Wide: [216, 152, 70], Square: [174, 174, 38] }[pick('eyeShape')], es = lerp(0.7, 1.3, val('eyeSize'));
+  F.w = shape[0] * es; F.h = shape[1] * es; F.r = shape[2] * es; F.gap = lerp(136, 236, val('eyeGap'));
+  F.pupil = pick('pupil'); F.pupilSize = lerp(0.6, 1.4, val('pupilSize')); F.mouth = pick('mouth'); F.corner = lerp(70, 244, val('screenRound')); F.tint = colour('tint');
+
+  /* character */
+  const en = val('energy'), cu = val('curiosity'), spd = val('speed'), lo = val('loyal'), chk = val('cheeks');
+  K.idle = lerp(0.2, 1.8, en); K.breath = lerp(1.1, 2.3, en); K.kick = lerp(0.4, 1.7, en); K.hop = Math.max(0, en - 0.6) * 0.14;
+  sp.earL.z = sp.earR.z = lerp(0.5, 0.16, en);
+  K.scanT = lerp(13, 4.5, cu); K.scanA = lerp(0.25, 0.7, cu); K.dart = lerp(1.8, 0.5, cu);
+  sp.headYaw.w = sp.headPitch.w = lerp(3.5, 9.5, spd); sp.gazeYaw.w = sp.gazePitch.w = lerp(18, 42, spd);
+  K.follow = lerp(0.24, 1, val('follow')); K.tilt = 0.3 * val('tilt');
+  K.warm = val('warmth'); K.shy = val('shy'); K.space = val('space'); K.wave = pick('wave') === 'On';
+  K.margin = lerp(0.05, 0.4, lo); K.rivalT = lerp(0.2, 1.4, lo); K.glance = lerp(0.4, 1.6, lo);
+  K.fill = Math.pow(8, val('warmup')); K.bored = 8 * Math.pow(7.5, val('patience')); K.lostT = 1.2 * Math.pow(5, val('missing')); K.sad = val('missing');
+  K.blink = Math.pow(3, 1 - 2 * val('blink')); K.blushBase = Math.max(0, chk - 0.5) * 1.1; K.blushGain = Math.min(1, chk * 2); K.lids = 0.36 * val('lids');
+  K.rest = lerp(0.2, 0.75, val('cheer')); K.tau = lerp(4, 18, val('sensitive')); K.swing = lerp(0.5, 1.6, val('sensitive')); K.warmRate = lerp(0.01, 0.1, K.warm);
+  K.humor = val('humor'); K.words = Math.round(lerp(12, 70, val('replyLen'))); K.speakRate = lerp(0.75, 1.35, val('talkRate'));
+  K.speakVoice = pick('speakVoice').toLowerCase(); K.speak = pick('speakOn') === 'On';
+  if (!M.set) { M.happy = K.rest; M.set = true; }
+  K.voice = { Chirp: 'sine', Bubble: 'triangle', Robot: 'square' }[pick('voice')]; K.pitch = Math.pow(2, 2 * val('pitch') - 1); K.chatty = val('chatty');
+  fit();
+}
 
 /* ---------- perception: who is in view (camera faces, or fingers in practice) ---------- */
 const P = { mode: 'off', tracks: [], nextId: 1, lastIngest: 0, need: 3, keep: 0.5, detector: null, loading: false, asking: false,
@@ -292,7 +656,7 @@ function ingest(dets, now) {
     let best = null, bd = Infinity;
     for (const k of free) {
       const dist = Math.hypot(d.x - k.x, d.y - k.y);
-      if (dist < 0.6 * (k.w + d.w) + 0.05 && dist < bd) { bd = dist; best = k; }
+      if (!k.ghost === !d.ghost && dist < 0.6 * (k.w + d.w) + 0.05 && dist < bd) { bd = dist; best = k; }
     }
     if (best) {
       const k = best; free.delete(k);
@@ -305,13 +669,13 @@ function ingest(dets, now) {
       if (k.hits >= P.need) k.ok = true;
     } else {
       P.tracks.push({ id: P.nextId++, x: d.x, y: d.y, w: d.w, h: d.h, yaw: d.yaw, pitch: d.pitch, dist: d.dist, vyaw: 0, vpitch: 0,
-        offs: d.offs, born: now, last: now, hits: 1, ok: P.need <= 1, greeted: false });
+        offs: d.offs, born: now, last: now, hits: 1, ok: P.need <= 1, greeted: false, ghost: !!d.ghost });
     }
   }
   P.tracks = P.tracks.filter(k => now - k.last < P.keep);
 }
 
-/* camera faces -> directions for Ollo to look in */
+/* camera faces -> directions for the companion to look in */
 function faces(res) {
   const vw = cam.videoWidth, vh = cam.videoHeight; if (!vw || !vh) return [];
   const asp = vw / vh, LONG = 0.62;                   // tangent of half the camera's wider viewing angle (about 64 degrees in total)
@@ -335,24 +699,43 @@ function fingerDets() {
   for (const f of fingers.values()) {
     ndc.set(f.x / W * 2 - 1, -(f.y / H * 2 - 1)); ray.setFromCamera(ndc, camera);
     const o = ray.ray.origin, v = ray.ray.direction, t = (1.8 - o.z) / v.z;
-    out.push({ x: f.x / W, y: f.y / H, w: 0.24, h: 0.3, yaw: Math.atan2(o.x + v.x * t, 1.8), pitch: Math.atan2(o.y + v.y * t, 1.8) - pitch0, dist: 0.7, offs: null });
+    out.push({ x: f.x / W, y: f.y / H, w: 0.24, h: 0.3, yaw: Math.atan2(o.x + v.x * t, 1.8), pitch: Math.atan2(o.y + v.y * t - G.headY, 1.8) - pitch0, dist: 0.7, offs: null });
   }
   return out;
 }
-const setFinger = e => fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+const setFinger = e => { const r = stage.getBoundingClientRect(); fingers.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top }); };
 stage.addEventListener('pointerdown', e => { if (P.mode !== 'practice') return; try { stage.setPointerCapture(e.pointerId); } catch (err) {} setFinger(e); });
 stage.addEventListener('pointermove', e => { if (P.mode === 'practice' && (e.pointerType === 'mouse' || fingers.has(e.pointerId))) setFinger(e); });
 stage.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') fingers.delete(e.pointerId); });
 stage.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
 stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') fingers.delete(e.pointerId); });
 
+/* a stand-in person that shows up for a few seconds, so a changed setting can be seen without a camera */
+const demo = { until: 0, t0: 0 };
+function demoDets(now) {
+  return now < demo.until ? [{ x: 0.5, y: 0.4, w: 0.24, h: 0.3, yaw: 0.3 * Math.sin((now - demo.t0) * 1.5), pitch: 0.03, dist: 0.7, offs: null, ghost: true }] : [];
+}
+function runDemo(kind) {
+  if (kind === 'sound') { sound.hello(); return; }
+  if (kind === 'speak') { sayAloud(`Hi, I'm ${name}. This is how I sound.`, true); return; }
+  if (P.mode !== 'practice' || fingers.size) return;
+  const now = performance.now() / 1000;
+  if (kind === 'search') {
+    demo.until = 0;
+    if (B.state === 'focused' || B.state === 'noticing' || B.state === 'lost') { P.tracks = []; B.target = null; B.glance = null; setState('searching'); }
+    return;
+  }
+  if (now > demo.until) demo.t0 = now;
+  demo.until = now + (kind === 'lost' ? 1.3 : 4.5);
+}
+
 const marks = $('marks'), markEls = [];
 function drawMarks() {
-  const live = P.mode === 'practice' ? P.tracks : [];
-  while (markEls.length < live.length) { const el = document.createElement('div'); el.className = 'mark'; marks.appendChild(el); markEls.push(el); }
-  markEls.forEach((el, i) => {
-    const k = live[i]; el.hidden = !k; if (!k) return;
-    el.style.left = k.x * W + 'px'; el.style.top = k.y * H + 'px'; el.classList.toggle('on', k === B.target);
+  const live = P.mode === 'practice' ? P.tracks.filter(k => !k.ghost) : [];
+  while (markEls.length < live.length) { const m = el('div', { class: 'mark' }); marks.appendChild(m); markEls.push(m); }
+  markEls.forEach((m, i) => {
+    const k = live[i]; m.hidden = !k; if (!k) return;
+    m.style.left = k.x * W + 'px'; m.style.top = k.y * H + 'px'; m.classList.toggle('on', k === B.target);
   });
 }
 
@@ -399,6 +782,7 @@ const octx = overlay.getContext('2d');
 function drawOverlay() {
   const r = sees.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (!w || !h) return;
   if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
   octx.clearRect(0, 0, w, h);
   for (const k of P.tracks) {
@@ -419,72 +803,84 @@ function pump(ms, now) {
 }
 
 /* ---------- small sounds, off until asked for ---------- */
-const sound = { on: false, ctx: null,
+const sound = { on: false, ctx: null, next: 0,
   ready() {
     if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (err) {} }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   },
   play(notes) {
     if (!this.on || !this.ctx) return;
-    const t0 = this.ctx.currentTime + 0.01;
+    const t0 = this.ctx.currentTime + 0.01, loud = K.voice === 'square' ? 0.035 : 0.07;
     notes.forEach(([f0, f1, d], i) => {
       const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = t0 + i * 0.11;
-      o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.type = K.voice; o.frequency.setValueAtTime(f0 * K.pitch, t); o.frequency.exponentialRampToValueAtTime(f1 * K.pitch, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
       o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + d + 0.02);
     });
   },
   hello() { this.play([[620, 880, 0.09], [880, 1240, 0.12]]); },
   gone() { this.play([[560, 420, 0.14], [420, 330, 0.16]]); },
   wake() { this.play([[440, 660, 0.1], [660, 880, 0.1], [880, 1320, 0.14]]); },
-  sleep() { this.play([[660, 440, 0.14], [440, 300, 0.2]]); } };
+  sleep() { this.play([[660, 440, 0.14], [440, 300, 0.2]]); },
+  chat() { const a = rand(480, 820), b = a * rand(0.8, 1.4); this.play([[a, b, 0.08], [b, b * rand(0.85, 1.3), 0.1]]); } };
 
-/* ---------- attention: what Ollo decides to do with what it sees ---------- */
-const B = { state: 'asleep', t: 0, target: null, focus: 0, msg: 'Oh, hello', glance: null, nextGlance: 0, rival: null, rivalT: 0,
-  micro: { yaw: 0, pitch: 0, next: 0 }, scan: { phase: 0, yaw: 0, pitch: 0, next: 0 }, lost: { yaw: 0, pitch: 0, dir: 0 } };
-const tg = { headYaw: 0, headPitch: -0.24, headRoll: 0, gazeYaw: 0, gazePitch: -0.3, lean: 0, lidTop: 1, lidBot: 0, slant: 0, scale: 1, pupil: 1,
-  smile: 0.15, wry: 0, mouthOpen: 0, blush: 0, earL: 2.55, earR: 2.7, earFL: 0, earFR: 0, bright: 0.7, closedCurve: 1, sway: 0.5, col: COL.sleep, dist: 1.2 };
-const sp = { headYaw: new Spring(6.5, 0.8), headPitch: new Spring(6.5, 0.85, -0.24), headRoll: new Spring(5, 0.6), gazeYaw: new Spring(30, 0.9), gazePitch: new Spring(30, 0.9, -0.3),
-  lean: new Spring(6, 0.55), scale: new Spring(18, 0.4, 1), earL: new Spring(13, 0.3, 2.55), earR: new Spring(13, 0.3, 2.7), earFL: new Spring(10, 0.4), earFR: new Spring(10, 0.4),
-  armL: new Spring(11, 0.55, -0.12), armR: new Spring(11, 0.55, 0.12) };
-const look = { lidTop: 1, lidBot: 0, slant: 0, pupil: 1, smile: 0.15, wry: 0, mouthOpen: 0, blush: 0, bright: 0.7, closedCurve: 1, sway: 0.5, verg: 4, col: COL.sleep.slice() };
-const blink = { t: -1, next: 3, twice: false }, wave = { t0: -99, side: 1 };
-
+/* ---------- attention: what the companion decides to do with what it sees ---------- */
 function setState(s) { B.state = s; B.t = 0; }
-const alive = (k, now) => !!k && now - k.last < 0.45 && P.tracks.includes(k);
+const moodSmile = h => clamp((h - 0.4) * 2.4, -0.5, 1.15);   // happiness 53% gives a visible smile, 73% a grin, under 36% a frown
+const SMILE_AT = 0.525, GRIN_AT = 0.735, FROWN_AT = 0.358;
+const LOG = [];
+function note(text) { LOG.unshift(text); LOG.length = Math.min(LOG.length, 6); logDirty = true; }
+let logDirty = false;
+function nudge(points, why) {
+  const before = M.happy; M.happy = clamp(M.happy + points * K.swing, 0, 1);
+  const d = Math.round((M.happy - before) * 100);
+  if (why) note(`${why} → happiness ${d >= 0 ? '+' : ''}${d} points (now ${Math.round(M.happy * 100)}%).`);
+}
+const alive = (k, now) => !!k && now - k.last < Math.min(0.45, P.keep + 0.05) && P.tracks.includes(k);
 const score = k => clamp(k.w / 0.3, 0, 1.5) + 0.25 * (1 - Math.min(1, Math.hypot(k.x - 0.5, k.y - 0.5) * 1.6)) + Math.min(0.15, Math.hypot(k.vyaw, k.vpitch) * 0.08);
 const pickBest = list => list.reduce((a, b) => (score(b) > score(a) ? b : a));
 
 function acquire(k, now, msg) {
   const first = !k.greeted;
-  B.target = k; B.msg = msg; B.focus = first ? 0 : Math.min(B.focus, 0.3); B.glance = null; B.rival = null;
-  B.nextGlance = now + rand(2.5, 5); B.micro.next = 0; k.greeted = true;
-  sp.scale.v += 3.2; sp.earL.v -= 9; sp.earR.v -= 9; sp.lean.v -= 1.6;
-  if (first && !calm && now - wave.t0 > 20) { wave.t0 = now; wave.side = k.yaw < -0.1 ? -1 : 1; }
+  B.target = k; B.msg = msg; B.focus = first ? 0 : Math.min(B.focus, 0.3); B.glance = null; B.rival = null; B.avert = null;
+  B.nextGlance = now + rand(2.5, 5) * K.glance; B.nextAvert = now + rand(1.2, 2.5); B.micro.next = 0; k.greeted = true;
+  sp.scale.v += 3.2 * K.kick; sp.earL.v -= 9 * K.kick; sp.earR.v -= 9 * K.kick; sp.lean.v -= 1.6 * K.kick;
+  if (first && K.wave && G.arms && !calm && now - wave.t0 > 20) { wave.t0 = now; wave.side = k.yaw < -0.1 ? -1 : 1; }
   sound.hello(); setState('noticing');
+  nudge(0.08 * (0.5 + K.warm), first ? 'Noticed someone new: eyes widened' + (first && K.wave && G.arms ? ', waved' : '') : 'Found someone again');
 }
 function lose(now) {
   const k = B.target;
   B.lost = { yaw: k ? k.yaw : 0, pitch: k ? k.pitch : 0, dir: !k ? 0 : Math.abs(k.vyaw) > 0.25 ? Math.sign(k.vyaw) : Math.abs(k.yaw) > 0.2 ? Math.sign(k.yaw) : 0 };
-  B.target = null; B.glance = null; sound.gone(); setState('lost');
+  B.target = null; B.glance = null; B.avert = null; sound.gone(); setState('lost');
+  nudge(-0.22 * K.sad, 'Lost sight of you');
 }
 
 function think(dt, now) {
   B.t += dt;
   const T = tg, people = P.tracks.filter(k => k.ok);
-  T.headRoll = 0; T.lean = 0; T.wry = 0; T.mouthOpen = 0; T.blush = 0; T.slant = 0; T.scale = 1; T.pupil = 1; T.bright = 1; T.closedCurve = -0.3;
-  T.sway = 1; T.lidBot = 0; T.lidTop = 0.04; T.smile = 0.1; T.earFL = T.earFR = 0; T.earL = T.earR = 0.5; T.col = COL.seek; T.dist = 1.2;
+  T.headRoll = 0; T.lean = 0; T.wry = 0; T.mouthOpen = 0; T.blush = K.blushBase; T.slant = 0; T.scale = 1; T.pupil = 1; T.bright = 1; T.closedCurve = -0.3; T.hop = 0;
+  T.sway = 1; T.lidBot = 0; T.lidTop = 0.04 + K.lids; T.smile = 0.1; T.earFL = T.earFR = 0; T.earL = T.earR = 0.5; T.col = COL.seek; T.dist = 1.2;
   const prevYaw = T.gazeYaw;
+  /* mood: happiness drifts back to its resting level; being focused on someone lifts it */
+  if (B.state !== 'asleep') {
+    M.happy += (K.rest - M.happy) * ease(1 / K.tau, dt);
+    if (B.state === 'focused') M.happy += K.warmRate * (0.3 + 0.7 * B.focus) * dt * (1 - M.happy);
+    if (B.state === 'searching' && B.t > K.bored && now > M.attendUntil) M.happy -= 0.01 * dt;
+    M.happy = clamp(M.happy, 0, 1);
+  }
+  const sm = moodSmile(M.happy);
+  if (now < M.attendUntil && B.state === 'searching') B.t = Math.min(B.t, K.bored * 0.5);
 
   switch (B.state) {
     case 'asleep':
-      T.headYaw = 0; T.headPitch = -0.24; T.headRoll = 0.07; T.gazeYaw = 0; T.gazePitch = -0.3;
+      T.headYaw = 0; T.headPitch = -0.24; T.headRoll = 0.07; T.gazeYaw = 0; T.gazePitch = -0.3; T.blush = K.blushBase * 0.6;
       T.lidTop = 1; T.closedCurve = 1; T.bright = 0.7; T.earL = 2.55; T.earR = 2.7; T.smile = 0.15; T.col = COL.sleep; T.sway = 0.5;
       break;
 
     case 'waking': {
       const t = B.t;
-      T.lidTop = t < 0.3 ? 0.6 : t < 0.48 ? 0.97 : 0.04;
+      T.lidTop = t < 0.3 ? 0.6 : t < 0.48 ? 0.97 : 0.04 + K.lids;
       T.headPitch = lerp(-0.24, 0.06, smooth(0, 0.8, t)); T.headYaw = 0; T.gazeYaw = 0; T.gazePitch = T.headPitch;
       T.earL = T.earR = 0.2; T.mouthOpen = t > 0.5 && t < 1 ? 0.7 : 0; T.scale = t > 0.5 ? 1.06 : 1;
       if (t > 1.3) setState('searching');
@@ -493,22 +889,23 @@ function think(dt, now) {
 
     case 'searching': {
       if (people.length) { acquire(pickBest(people), now, 'Oh, hello'); break; }
-      const bored = smooth(22, 45, B.t), sc = B.scan;
-      sc.phase += dt * TAU / lerp(7.5, 12, bored);
-      if (now > sc.next) { sc.yaw = rand(-0.3, 0.3); sc.pitch = rand(-0.14, 0.2); sc.next = now + rand(0.7, 1.9); }
-      T.headYaw = 0.5 * Math.sin(sc.phase); T.headPitch = 0.05 + 0.07 * Math.sin(sc.phase * 0.63 + 1);
+      const bored = smooth(K.bored, K.bored * 2, B.t), sc = B.scan;
+      sc.phase += dt * TAU / (K.scanT * lerp(1, 1.6, bored));
+      if (now > sc.next) { sc.yaw = rand(-0.3, 0.3); sc.pitch = rand(-0.14, 0.2); sc.next = now + rand(0.7, 1.9) * K.dart; }
+      T.headYaw = K.scanA * Math.sin(sc.phase); T.headPitch = 0.05 + 0.07 * Math.sin(sc.phase * 0.63 + 1);
       T.gazeYaw = T.headYaw * 1.35 + sc.yaw; T.gazePitch = T.headPitch + sc.pitch;
       T.earFL = 0.3 * Math.sin(now * 1.7); T.earFR = 0.3 * Math.sin(now * 1.7 + 2.1);          // ears turn like little dishes
-      T.earL = T.earR = 0.5 + 0.45 * bored; T.lidTop = 0.04 + 0.3 * bored; T.smile = 0.1 - 0.4 * bored; T.pupil = 0.95;
+      T.earL = T.earR = 0.5 + 0.45 * bored; T.lidTop = 0.04 + 0.3 * bored + K.lids; T.smile = sm * 0.8 - 0.4 * bored; T.pupil = 0.95;
+      if (now < M.attendUntil) { T.headYaw = 0; T.headPitch = 0.04; T.gazeYaw = 0; T.gazePitch = 0.04; T.col = COL.lock; T.earFL = T.earFR = 0.2; }
       break;
     }
 
     case 'noticing': {
       const k = B.target;
       if (!alive(k, now)) { lose(now); break; }
-      T.gazeYaw = k.yaw; T.gazePitch = k.pitch; T.headYaw = k.yaw * 0.62; T.headPitch = k.pitch * 0.62;
-      T.scale = 1.14; T.pupil = 1.25; T.mouthOpen = B.t < 0.4 ? 0.8 : 0; T.smile = 0.6; T.earL = T.earR = 0.12; T.earFL = T.earFR = 0.35;
-      T.lidTop = 0; T.col = COL.lock; T.lean = -0.1; T.dist = k.dist;
+      T.gazeYaw = k.yaw; T.gazePitch = k.pitch; T.headYaw = k.yaw * K.follow; T.headPitch = k.pitch * K.follow;
+      T.scale = 1.14; T.pupil = 1.25; T.mouthOpen = B.t < 0.4 ? 0.8 : 0; T.smile = Math.max(0.35, sm); T.earL = T.earR = 0.12; T.earFL = T.earFR = 0.35;
+      T.lidTop = 0; T.col = COL.lock; T.lean = -0.1 - 0.15 * K.shy; T.dist = k.dist; T.hop = K.hop;
       if (B.t > 0.6) setState('focused');
       break;
     }
@@ -520,33 +917,40 @@ function think(dt, now) {
         if (rest.length) acquire(pickBest(rest), now, 'Now watching someone else'); else lose(now);
         break;
       }
-      B.focus = Math.min(1, B.focus + dt / 2.6);
+      B.focus = Math.min(1, B.focus + dt / K.fill);
       const best = pickBest(people);                                                         // stay loyal unless someone is clearly closer for a while
-      if (best !== k && score(best) > score(k) + 0.22) {
+      if (best !== k && score(best) > score(k) + K.margin) {
         if (B.rival !== best) { B.rival = best; B.rivalT = 0; }
         B.rivalT += dt;
-        if (B.rivalT > 0.8) { acquire(best, now, 'Now watching someone else'); break; }
+        if (B.rivalT > K.rivalT) { note(`Someone else was clearly closer for ${K.rivalT.toFixed(1)} s: switched to them.`); acquire(best, now, 'Now watching someone else'); break; }
       } else B.rival = null;
       const rest = people.filter(p => p !== k);
-      if (B.glance && (now > B.glance.until || !alive(B.glance.k, now))) { B.glance = null; B.nextGlance = now + rand(3.5, 7.5); }
+      if (B.glance && (now > B.glance.until || !alive(B.glance.k, now))) { B.glance = null; B.nextGlance = now + rand(3.5, 7.5) * K.glance; }
       if (!B.glance && rest.length) {                                                        // a quick look at the others, then back
         const fresh = rest.find(p => !p.greeted);
         if (fresh || now > B.nextGlance) { const g = fresh || rest[Math.floor(Math.random() * rest.length)]; g.greeted = true; B.glance = { k: g, until: now + rand(0.55, 0.9) }; }
       }
+      if (B.avert && now > B.avert.until) { B.avert = null; B.nextAvert = now + rand(2.2, 5) / (0.3 + K.shy * 1.5); }
+      if (!B.avert && !B.glance && K.shy > 0.14 && now > B.nextAvert)                        // shy companions look away now and then
+        { B.avert = { until: now + rand(0.5, 1) * (0.7 + K.shy), yaw: (Math.random() < 0.5 ? -1 : 1) * rand(0.22, 0.4), pitch: -rand(0.14, 0.3) }; note(`Felt shy (Shyness ${Math.round(K.shy * 100)}%): looked away and blushed.`); }
+      if (now > B.tiltNext) { B.tiltSide = Math.random() < 0.25 ? 0 : Math.random() < 0.5 ? -1 : 1; B.tiltNext = now + rand(2.5, 6); }
       const m = B.micro;                                                                     // eyes wander between your eyes and mouth
       if (now > m.next) {
         const o = k.offs && Math.random() < 0.6 ? k.offs[Math.floor(Math.random() * k.offs.length)] : null;
         m.yaw = o ? o.yaw : 0; m.pitch = o ? o.pitch : 0; m.next = now + rand(0.6, 1.5) * (1 + B.focus * 0.6);
       }
-      const g = B.glance ? B.glance.k : k, near = smooth(0.5, 0.26, k.dist);
-      T.gazeYaw = g.yaw + (B.glance ? 0 : m.yaw); T.gazePitch = g.pitch + (B.glance ? 0 : m.pitch);
-      T.headYaw = k.yaw * 0.62 + (B.glance ? (g.yaw - k.yaw) * 0.15 : 0); T.headPitch = k.pitch * 0.62;
-      T.lean = 0.26 * B.focus - 0.5 * near;
-      T.lidBot = 0.14 + 0.12 * B.focus; T.lidTop = 0.03 + 0.05 * B.focus - 0.03 * near; T.slant = 0.1 * B.focus;
-      T.scale = 1 + 0.1 * near; T.pupil = 1.1 + 0.1 * near; T.smile = 0.55 + 0.4 * B.focus;
-      T.earL = T.earR = 0.26; T.earFL = T.earFR = 0.22 + 0.1 * Math.sin(now * 0.9);
-      T.blush = B.focus > 0.7 ? smooth(0.6, 0.35, k.dist) : 0;
-      T.sway = 1 - 0.75 * B.focus; T.col = COL.lock; T.dist = k.dist;
+      const g = B.glance ? B.glance.k : k, near = smooth(0.5, 0.26, k.dist), av = B.glance ? null : B.avert;
+      T.gazeYaw = g.yaw + (B.glance ? 0 : av ? av.yaw : m.yaw); T.gazePitch = g.pitch + (B.glance ? 0 : av ? av.pitch : m.pitch);
+      T.headYaw = k.yaw * K.follow + (B.glance ? (g.yaw - k.yaw) * 0.15 : av ? av.yaw * 0.25 : 0); T.headPitch = k.pitch * K.follow - 0.07 * K.shy - (av ? 0.06 : 0);
+      T.headRoll = K.tilt * B.tiltSide * (0.5 + 0.5 * B.focus);
+      T.lean = 0.52 * K.warm * B.focus * (1 - K.shy) - 0.22 * K.shy + lerp(0.25, -0.9, K.space) * near;
+      T.lidBot = (0.1 + 0.1 * B.focus) * lerp(0.4, 1.4, K.warm) + 0.35 * Math.max(0, M.happy - 0.6); T.lidTop = 0.03 + 0.05 * B.focus - 0.03 * near + K.lids + (av ? 0.14 : 0); T.slant = 0.1 * B.focus;
+      T.scale = 1 + 0.1 * near * (0.5 + K.space); T.pupil = 1.1 + 0.1 * near;
+      T.smile = clamp(sm + 0.12 * B.focus - 0.3 * K.shy * (1 - B.focus), -0.5, 1.15);
+      T.earL = T.earR = 0.26 + 0.3 * K.shy; T.earFL = T.earFR = 0.22 + 0.1 * Math.sin(now * 0.9);
+      const glad = B.focus > 0.7 - 0.4 * (K.warm - 0.5) ? smooth(0.6, 0.35, k.dist) : 0;
+      T.blush = Math.max(K.blushBase, K.blushGain * Math.max(glad, av ? 0.9 : K.shy * B.focus * 0.7));
+      T.sway = 1 - 0.75 * B.focus; T.col = COL.lock; T.dist = k.dist; T.hop = K.hop * (1 - 0.6 * B.focus);
       break;
     }
 
@@ -557,18 +961,36 @@ function think(dt, now) {
       }
       B.focus = Math.max(0, B.focus - dt * 1.5);
       const L = B.lost, hold = B.t < 0.5, ex = clamp(L.yaw + (hold ? 0 : L.dir * 0.4), -0.8, 0.8);
-      T.gazeYaw = ex; T.gazePitch = L.pitch * (hold ? 1 : 0.6); T.headYaw = ex * (hold ? 0.62 : 0.75); T.headPitch = T.gazePitch * 0.6;
+      T.gazeYaw = ex; T.gazePitch = L.pitch * (hold ? 1 : 0.6); T.headYaw = ex * (hold ? K.follow : Math.max(K.follow, 0.75)); T.headPitch = T.gazePitch * 0.6;
       T.headRoll = hold ? 0 : (L.dir || 1) * -0.16;
-      T.scale = hold ? 1.08 : 1; T.smile = -0.35; T.wry = 1; T.earL = 0.3; T.earR = 2.3; T.lidTop = 0.02; T.col = COL.lost; T.pupil = 1.05;
-      if (B.t > 2.6) {
-        const a = Math.asin(clamp(sp.headYaw.x / 0.5, -1, 1));
+      T.scale = hold ? 1.08 : 1; T.smile = Math.min(sm, -0.12 - 0.45 * K.sad); T.wry = 1; T.earL = 0.3 + 0.5 * K.sad; T.earR = 2.3; T.lidTop = 0.02 + K.lids; T.col = COL.lost; T.pupil = 1.05;
+      if (B.t > K.lostT) {
+        const a = Math.asin(clamp(sp.headYaw.x / K.scanA, -1, 1));
         B.scan.phase = L.dir < 0 ? Math.PI - a : a; setState('searching');
       }
       break;
     }
   }
   if (B.state !== 'focused' && B.state !== 'noticing' && B.state !== 'lost') B.focus = Math.max(0, B.focus - dt * 1.5);
-  if (Math.abs(T.gazeYaw - prevYaw) > 0.4 && B.state !== 'noticing' && blink.t < 0) blink.next = now;   // people blink on big gaze jumps; so does Ollo
+  /* conversation: thinking, short emotions from Claude's mood tag, and a moving mouth while it talks */
+  const awake = B.state !== 'asleep' && B.state !== 'waking';
+  if (awake && (M.thinking || M.listening)) {
+    if (M.thinking) { T.gazeYaw += 0.32; T.gazePitch += 0.3; T.headRoll += 0.08; T.smile = Math.min(T.smile, 0.1); }
+    else { T.earL = T.earR = 0.05; T.earFL = T.earFR = 0.4; T.pupil = 1.15; }
+  }
+  if (awake && M.emote && now < M.emoteUntil) {
+    switch (M.emote) {
+      case 'happy': T.smile = Math.max(T.smile, 0.9); T.scale *= 1.05; T.earL = T.earR = 0.1; break;
+      case 'laugh': T.lidTop = 1; T.closedCurve = -1.3; T.smile = 1.1; T.mouthOpen = Math.max(T.mouthOpen, 0.55); T.hop = Math.max(T.hop, 0.03 + 0.09 * K.humor); break;
+      case 'sad': T.smile = Math.min(T.smile, -0.45); T.gazePitch -= 0.25; T.earL = T.earR = 1.5; T.lidTop += 0.15; break;
+      case 'surprised': T.scale = 1.15; T.pupil = 0.8; T.mouthOpen = Math.max(T.mouthOpen, 0.7); T.earL = T.earR = 0.05; break;
+      case 'shy': T.blush = 1; T.gazeYaw += 0.35; T.gazePitch -= 0.2; T.lidTop += 0.12; T.smile = Math.max(T.smile, 0.3); break;
+      case 'thinking': T.gazeYaw += 0.3; T.gazePitch += 0.3; T.headRoll += 0.1; break;
+      case 'worried': T.smile = Math.min(T.smile, -0.25); T.earL = T.earR = 1; T.pupil = 0.9; break;
+    }
+  }
+  if (awake && (M.talking || now < M.talkUntil) && F.mouth !== 'None') T.mouthOpen = 0.18 + 0.5 * Math.abs(Math.sin(now * 12.5 + 2 * Math.sin(now * 4.1)));
+  if (Math.abs(T.gazeYaw - prevYaw) > 0.4 && B.state !== 'noticing' && blink.t < 0) blink.next = now;   // people blink on big gaze jumps; so does the companion
 }
 
 /* ---------- motion: move the body and redraw the face ---------- */
@@ -579,12 +1001,12 @@ function blinkAmount(dt, now) {
   if (t < 0.1) return 1;
   if (t < 0.22) return 1 - (t - 0.1) / 0.12;
   const again = !blink.twice && Math.random() < 0.15;
-  blink.twice = again; blink.t = -1; blink.next = now + (again ? 0.1 : rand(2.4, 5.5) * (1 + 0.7 * B.focus));
+  blink.twice = again; blink.t = -1; blink.next = now + (again ? 0.1 : rand(2.4, 5.5) * K.blink * (1 + 0.7 * B.focus));
   return 0;
 }
 
 function animate(dt, now) {
-  const idle = (calm ? 0.3 : 1) * look.sway;
+  const idle = (calm ? 0.3 : 1) * look.sway * K.idle;
   sp.gazeYaw.t = tg.gazeYaw; sp.gazePitch.t = tg.gazePitch;
   sp.headYaw.t = tg.headYaw + 0.03 * idle * Math.sin(now * 0.43);
   sp.headPitch.t = tg.headPitch + 0.02 * idle * Math.sin(now * 0.57 + 1);
@@ -593,22 +1015,24 @@ function animate(dt, now) {
   const yawVel = sp.headYaw.v, pitchVel = sp.headPitch.v;                                   // ears trail behind fast head turns
   sp.earL.t = tg.earL + clamp(yawVel * 0.07, -0.35, 0.35); sp.earR.t = tg.earR - clamp(yawVel * 0.07, -0.35, 0.35);
   sp.earFL.t = tg.earFL - clamp(pitchVel * 0.06, -0.3, 0.3); sp.earFR.t = tg.earFR - clamp(pitchVel * 0.06, -0.3, 0.3);
-  const wt = now - wave.t0, waving = wt >= 0 && wt < 1.5, hang = B.state === 'asleep' ? 0.12 : 0.2 + 0.03 * Math.sin(now * 1.6);
+  const wt = now - wave.t0, waving = wt >= 0 && wt < 1.5, hang = B.state === 'asleep' ? 0.12 : 0.2 + 0.03 * K.idle * Math.sin(now * 1.6);
   sp.armR.t = waving && wave.side > 0 ? 2.5 + 0.4 * Math.sin(wt * TAU * 3) : hang;
   sp.armL.t = waving && wave.side < 0 ? -(2.5 + 0.4 * Math.sin(wt * TAU * 3)) : -hang;
   for (const k in sp) sp[k].step(dt);
 
-  for (const k of ['lidBot', 'slant', 'pupil', 'smile', 'wry', 'mouthOpen', 'blush', 'bright', 'closedCurve', 'sway']) look[k] += (tg[k] - look[k]) * ease(12, dt);
+  for (const k of ['lidBot', 'slant', 'pupil', 'smile', 'wry', 'mouthOpen', 'blush', 'bright', 'closedCurve', 'sway', 'hop']) look[k] += (tg[k] - look[k]) * ease(12, dt);
   look.lidTop += (tg.lidTop - look.lidTop) * ease(20, dt);
   look.verg += (clamp(7 / Math.max(0.25, tg.dist), 0, 26) - look.verg) * ease(8, dt);
   for (let i = 0; i < 3; i++) look.col[i] += (tg.col[i] - look.col[i]) * ease(7, dt);
 
   const hy = sp.headYaw.x, hp = sp.headPitch.x;
-  const breath = B.state === 'asleep' ? 0.035 * Math.sin(now * 0.9) : 0.018 * Math.sin(now * 1.6);
-  rig.position.set(0, breath, sp.lean.x); rig.rotation.x = sp.lean.x * 0.1; rig.rotation.y = hy * 0.16;
-  body.scale.y = 0.84 * (1 + breath * 0.5);
+  const breath = B.state === 'asleep' ? 0.035 * Math.sin(now * 0.9) : 0.018 * Math.sin(now * K.breath);
+  const hop = calm ? 0 : look.hop * Math.abs(Math.sin(now * 6.5));
+  rig.position.set(0, breath + hop, sp.lean.x); rig.rotation.x = sp.lean.x * 0.1; rig.rotation.y = hy * 0.16;
+  body.scale.y = G.sy * (1 + breath * 0.5);
   head.rotation.y = hy * 0.84; head.rotation.x = -(hp + pitch0); head.rotation.z = sp.headRoll.x;
-  earL.rotation.z = sp.earL.x; earL.rotation.x = sp.earFL.x; earR.rotation.z = -sp.earR.x; earR.rotation.x = sp.earFR.x;
+  earL.pivot.rotation.z = E.base + E.k * sp.earL.x; earL.pivot.rotation.x = E.kx * sp.earFL.x;
+  earR.pivot.rotation.z = -(E.base + E.k * sp.earR.x); earR.pivot.rotation.x = E.kx * sp.earFR.x;
   armL.rotation.z = sp.armL.x; armR.rotation.z = sp.armR.x;
   glowMat.color.setRGB(look.col[0] / 255, look.col[1] / 255, look.col[2] / 255).convertSRGBToLinear().multiplyScalar(look.bright);
 
@@ -626,54 +1050,60 @@ function hud() {
   const wait = P.asking ? 'Waiting for permission to use the camera.' : P.loading ? 'Loading the part that finds faces.' : '';
   let headline, sub;
   switch (B.state) {
-    case 'asleep': headline = 'Asleep'; sub = wait || 'Wake Ollo and it will look for people.'; break;
+    case 'asleep': headline = 'Asleep'; sub = wait || `Wake ${name} and it will look for people.`; break;
     case 'waking': headline = 'Waking up'; sub = wait || 'Opening its eyes.'; break;
-    case 'searching': headline = B.t < 22 ? 'Looking for someone' : 'Still looking';
+    case 'searching': headline = B.t < K.bored ? 'Looking for someone' : 'Still looking';
       sub = wait || (P.mode === 'practice' ? 'Touch and drag. Your finger is the person.' : 'No one in view yet.'); break;
     case 'noticing': headline = B.msg; sub = count; break;
-    case 'focused': headline = B.glance ? 'Glancing at someone else' : n > 1 ? 'Focused on one person' : 'Focused on you';
+    case 'focused': headline = B.glance ? 'Glancing at someone else' : B.avert ? 'Feeling shy' : n > 1 ? 'Focused on one person' : 'Focused on you';
       sub = n > 1 ? count + ' Staying with one of them.' : count; break;
     default: headline = 'Where did you go?'; sub = 'Lost sight of you. Checking where you went.';
+  }
+  if (B.state !== 'asleep' && B.state !== 'waking') {
+    if (M.listening) { headline = 'Listening'; sub = 'Speak, then press Stop.'; }
+    else if (M.thinking) { headline = 'Thinking'; sub = 'Working out what to say.'; }
+    else if (M.talking || performance.now() / 1000 < M.talkUntil) { headline = 'Talking'; }
   }
   const pct = Math.round(B.focus * 100), key = headline + '|' + sub + '|' + pct;
   if (key === shown) return; shown = key;
   stateText.textContent = headline; subText.textContent = sub; meterFill.style.width = pct + '%'; meterNum.textContent = pct + '%';
 }
 
-/* ---------- controls ---------- */
+/* ---------- waking, sleeping, camera ---------- */
+function rename() {
+  $('nameText').textContent = name; wakeBtn.textContent = `Wake ${name} with the camera`; $('sleepBtn').textContent = `Put ${name} to sleep`;
+  $('seesCap').textContent = `What ${name} sees`; stage.setAttribute('aria-label', `${name}, a small companion bot that looks at the people it sees`); shown = '';
+}
 function explain(err) {
-  const name = err && err.name;
-  const why = name === 'NotFoundError' || name === 'OverconstrainedError' ? 'No camera was found on this device.'
-    : name === 'NotAllowedError' || name === 'SecurityError' || name === 'NoCameraApi'
+  const nm = err && err.name;
+  const why = nm === 'NotFoundError' || nm === 'OverconstrainedError' ? 'No camera was found on this device.'
+    : nm === 'NotAllowedError' || nm === 'SecurityError' || nm === 'NoCameraApi'
       ? 'The camera is not available here. Inside the Claude app that is expected: its viewer blocks cameras. To use the camera, open this page in a browser such as Chrome.'
-      : name === 'NotReadableError' ? 'The camera is busy in another app. Close that app and try again.'
+      : nm === 'NotReadableError' ? 'The camera is busy in another app. Close that app and try again.'
         : 'The part that finds faces could not load. Check the internet connection and try again.';
-  return why + ' For now, touch and drag: Ollo treats your finger as a person.';
+  return why + ` For now, touch and drag: ${name} treats your finger as a person.`;
 }
-
 function goLive(mode) {
-  P.mode = mode; P.tracks = []; fingers.clear(); P.need = mode === 'camera' ? 3 : 1; P.keep = mode === 'camera' ? 0.5 : 0.12;
-  startPanel.hidden = true; livePanel.hidden = false;
-  if (B.state === 'asleep') { setState('waking'); sound.wake(); }
+  P.mode = mode; P.tracks = []; fingers.clear(); demo.until = 0; B.target = null; B.glance = null;
+  P.need = mode === 'camera' ? 3 : 1; P.keep = mode === 'camera' ? 0.5 : 0.12;
+  startPanel.hidden = true; livePanel.hidden = false; camBtn.hidden = mode === 'camera'; hint.hidden = mode !== 'practice';
+  if (mode !== 'camera') { $('switchBtn').hidden = true; $('viewBtn').hidden = true; }
+  if (B.state === 'asleep') { setState('waking'); sound.wake(); } else if (B.state !== 'waking') setState('searching');
 }
-
-wakeBtn.onclick = async () => {
-  sound.ready(); notice.hidden = true; wakeBtn.disabled = true; wakeBtn.textContent = 'Waking Ollo…';
-  try {
-    await openCamera();
-    goLive('camera');
-    await loadDetector();
-  } catch (err) {
-    console.warn(err); closeCamera(); goLive('practice'); tell(explain(err));
-  } finally { wakeBtn.disabled = false; wakeBtn.textContent = 'Wake Ollo with the camera'; }
-};
+async function useCamera() {
+  sound.ready(); notice.hidden = true; wakeBtn.disabled = camBtn.disabled = true; wakeBtn.textContent = `Waking ${name}…`;
+  try { await openCamera(); goLive('camera'); await loadDetector(); }
+  catch (err) { console.warn(err); closeCamera(); goLive('practice'); tell(explain(err)); }
+  finally { wakeBtn.disabled = camBtn.disabled = false; rename(); }
+}
+wakeBtn.onclick = useCamera; camBtn.onclick = useCamera;
 $('practiceBtn').onclick = () => {
   sound.ready(); goLive('practice');
-  tell('Touch and drag anywhere. Ollo treats your finger as a person. Use two fingers to be two people.');
+  tell(`Touch and drag anywhere. ${name} treats your finger as a person. Use two fingers to be two people.`);
 };
 $('sleepBtn').onclick = () => {
-  closeCamera(); P.mode = 'off'; P.tracks = []; fingers.clear(); B.target = null; B.glance = null; drawMarks();
-  livePanel.hidden = true; startPanel.hidden = false; $('switchBtn').hidden = true; $('viewBtn').hidden = true; notice.hidden = true;
+  closeCamera(); P.mode = 'off'; P.tracks = []; fingers.clear(); demo.until = 0; B.target = null; B.glance = null; drawMarks();
+  livePanel.hidden = true; startPanel.hidden = false; hint.hidden = true; notice.hidden = true;
   sound.sleep(); setState('asleep');
 };
 $('switchBtn').onclick = async () => {
@@ -684,26 +1114,343 @@ $('viewBtn').onclick = e => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
   e.currentTarget.setAttribute('aria-pressed', String(on)); sees.hidden = !on || !P.stream;
 };
-$('soundBtn').onclick = e => {
-  sound.on = !sound.on; e.currentTarget.setAttribute('aria-pressed', String(sound.on));
-  if (sound.on) { sound.ready(); sound.hello(); }
+function setSound(on) {
+  sound.on = on; $('soundBtn').setAttribute('aria-pressed', String(on));
+  $('voiceSound').setAttribute('aria-pressed', String(on)); $('voiceSound').textContent = on ? 'Sound is on' : 'Turn sound on';
+  if (on) { sound.ready(); sound.hello(); }
+}
+$('soundBtn').onclick = () => setSound(!sound.on);
+$('voiceSound').onclick = () => setSound(!sound.on);
+$('voiceTry').onclick = () => { if (!sound.on) setSound(true); else sound.hello(); };
+
+/* ---------- the builder ---------- */
+const KEY = 'companion-code', KEY_SAVED = 'companion-saved';
+const store = { get(k) { try { return localStorage.getItem(k); } catch (err) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (err) { return false; } } };
+let saveTimer = 0, tab = 'start';
+
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const code = encode(); $('codeOut').value = code; store.set(KEY, code);
+    try { if (location.hash !== '#' + code) location.replace('#' + code); } catch (err) {}
+  }, 350);
+}
+function sync() {
+  PARAMS.forEach(it => { if (it.set) it.set(cfg[it.key]); });
+  nameInput.value = name; rename(); apply(); $('codeOut').value = encode(); drawRules();
+}
+function load(code) {
+  const d = decode(code); if (!d) return false;
+  cfg = d.cfg; name = d.name; sync(); return true;
+}
+function change(it, value) {
+  cfg[it.key] = value; it.set(value); apply(); persist(); drawRules();
+  if (it.demo) runDemo(it.demo);
+}
+
+function showTab(id) {
+  tab = id;
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === id));
+  for (const r of panel.children) r.hidden = r.dataset.tab !== id;
+  panel.scrollTop = 0;
+}
+function buildControls() {
+  for (const [id, label] of TABS) { const b = el('button', { type: 'button', role: 'tab', id: 'tab-' + id, 'data-tab': id, 'aria-selected': 'false' }, label); b.onclick = () => showTab(id); $('tabs').appendChild(b); }
+  const shareRow = panel.querySelector('[data-tab="share"]');
+  const headed = {};
+  for (const it of SCHEMA) {
+    const row = el('div', { class: it.type === 'head' ? 'grp' : 'row', 'data-tab': it.tab }), id = 'p-' + it.key;
+    if (it.type === 'head') { row.textContent = it.label; if (!headed[it.tab] && it.tab !== 'talk') { headed[it.tab] = true; row.classList.add('first'); } }
+    else if (it.type === 'slider') {
+      const inp = el('input', { type: 'range', id, min: 0, max: STEPS, step: 1 }), ends = el('div', { class: 'ends' });
+      inp.addEventListener('input', () => change(it, +inp.value));
+      ends.append(el('span', null, it.ends[0]), el('span', null, it.ends[1]));
+      row.append(el('label', { for: id }, it.label), inp, ends); it.set = v => { inp.value = v; };
+    } else {
+      const box = el('div', { class: 'opts', role: 'group', 'aria-labelledby': id + '-l' });
+      const btns = it.opts.map((o, i) => {
+        const b = el('button', { type: 'button', id: id + '-' + i, class: it.type === 'color' ? 'sw' : 'opt', 'aria-pressed': 'false' }, it.type === 'color' ? null : o);
+        if (it.type === 'color') { b.style.background = Array.isArray(o[1]) ? `linear-gradient(${o[1][0]},${o[1][1]})` : o[1]; b.setAttribute('aria-label', o[0]); b.title = o[0]; }
+        b.onclick = () => change(it, i); return b;
+      });
+      box.append(...btns); row.append(el('span', { class: 'lab', id: id + '-l' }, it.label), box);
+      it.set = v => btns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === v)));
+    }
+    panel.insertBefore(row, $('slot-' + it.tab) || shareRow);
+  }
+  for (const p of PRESETS) {
+    const b = el('button', { type: 'button', class: 'opt' }), dot = el('i');
+    dot.style.background = SHELL.find(s => s[0] === (p.over.shell || 'Ceramic'))[1];
+    b.append(dot, el('span', null, p.name));
+    b.onclick = () => { cfg = make(p.over); name = p.name; sync(); persist(); runDemo('focus'); };
+    $('presets').appendChild(b);
+  }
+}
+
+function openBuilder() {
+  document.body.classList.add('building'); builder.hidden = false; notice.hidden = true;
+  if (P.mode === 'off') { sound.ready(); goLive('practice'); }
+  showTab(tab); fit();
+}
+function closeBuilder() { document.body.classList.remove('building'); builder.hidden = true; fit(); }
+$('buildBtn').onclick = openBuilder; $('buildBtn2').onclick = openBuilder; $('doneBtn').onclick = closeBuilder;
+
+nameInput.addEventListener('input', () => { name = cleanName(nameInput.value) || 'Companion'; rename(); persist(); drawRules(); });
+$('randomBtn').onclick = () => {
+  const keep = { lang: cfg.lang, speakOn: cfg.speakOn };
+  PARAMS.forEach(it => { cfg[it.key] = it.type === 'slider' ? Math.round(rand(it.r ? it.r[0] : 0, it.r ? it.r[1] : 1) * STEPS) : Math.floor(Math.random() * it.opts.length); });
+  Object.assign(cfg, keep);
+  while (cfg.colLock === cfg.colSeek) cfg.colLock = Math.floor(Math.random() * GLOW.length);
+  while (cfg.colLost === cfg.colSeek || cfg.colLost === cfg.colLock) cfg.colLost = Math.floor(Math.random() * GLOW.length);
+  name = NAMES[Math.floor(Math.random() * NAMES.length)]; sync(); persist(); runDemo('focus');
 };
 
+async function copy(text, field, note, done) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (err) {}
+  if (!ok) { field.focus(); field.select(); }
+  note.textContent = ok ? done : 'Copying is blocked here. The code is selected: copy it by hand.';
+}
+$('copyCode').onclick = () => copy(encode(), $('codeOut'), $('copyNote'), 'Code copied. Anyone who loads it gets the same companion.');
+$('copyLink').onclick = () => copy(location.href.split('#')[0] + '#' + encode(), $('codeOut'), $('copyNote'), 'Link copied. It opens this page with this companion.');
+let framed = true; try { framed = window.self !== window.top; } catch (err) {}
+$('copyLink').hidden = framed || !/^https?:$/.test(location.protocol);
+$('loadCode').onclick = () => {
+  const ok = load($('codeIn').value), note = $('loadNote');
+  note.hidden = false; note.textContent = ok ? `Loaded ${name}.` : 'That is not a companion code. A code starts with c1- and has no spaces.';
+  if (ok) { $('codeIn').value = ''; persist(); runDemo('focus'); }
+};
+
+function savedCodes() { try { const a = JSON.parse(store.get(KEY_SAVED) || '[]'); return Array.isArray(a) ? a.filter(c => decode(c)).slice(0, 12) : []; } catch (err) { return []; } }
+function drawSaved() {
+  const list = $('savedList'), codes = savedCodes(); list.textContent = '';
+  if (!codes.length) list.appendChild(el('span', { class: 'note' }, 'Nothing saved yet.'));
+  codes.forEach((code, i) => {
+    const nm = decode(code).name, go = el('button', { type: 'button', class: 'opt' }, nm), del = el('button', { type: 'button', class: 'opt x', 'aria-label': 'Remove ' + nm }, 'Remove');
+    go.onclick = () => { load(code); persist(); runDemo('focus'); };
+    del.onclick = () => { const a = savedCodes(); a.splice(i, 1); store.set(KEY_SAVED, JSON.stringify(a)); drawSaved(); };
+    const pair = el('span', { class: 'saved' }); pair.append(go, del); list.appendChild(pair);
+  });
+}
+$('saveBtn').onclick = () => {
+  const code = encode(), a = savedCodes().filter(c => c !== code); a.unshift(code);
+  if (!store.set(KEY_SAVED, JSON.stringify(a.slice(0, 12)))) { $('savedList').textContent = 'This browser does not allow saving here. Copy the code instead.'; return; }
+  drawSaved();
+};
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== encode()) load(h); });
+
+/* ---------- personality made visible: the rules, the live mood, and what Claude is told ---------- */
+const pct = v => Math.round(v * 100) + '%';
+const word3 = (v, lo, mid, hi) => (v < 0.34 ? lo : v > 0.66 ? hi : mid);
+function rules() {
+  const eq = (K.warmRate * K.tau + K.rest) / (K.warmRate * K.tau + 1), glad = 0.7 - 0.4 * (K.warm - 0.5);
+  return [
+    ['smile', `Smiles when happiness is above ${pct(SMILE_AT)}, grins above ${pct(GRIN_AT)}, frowns below ${pct(FROWN_AT)}.`],
+    ['rest', `With nothing going on, happiness settles at ${pct(K.rest)} (Cheerfulness), so it ${K.rest >= SMILE_AT ? 'smiles even when alone' : K.rest < FROWN_AT ? 'frowns when alone' : 'keeps a neutral face when alone'}.`],
+    ['warm', `While focused on you, happiness climbs toward ${pct(eq)} (Friendliness), so it ${eq >= GRIN_AT ? 'ends up grinning' : eq >= SMILE_AT ? 'ends up smiling' : 'stays fairly neutral'}.`],
+    ['swing', `Each reply moves happiness by up to ${Math.round(25 * K.swing)} points, and a feeling fades in about ${Math.round(K.tau * 2.3)} seconds (Sensitivity).`],
+    ['lost', `When you leave, happiness drops ${Math.round(22 * K.sad * K.swing)} points and it looks for you for ${K.lostT.toFixed(1)} seconds (When you leave).`],
+    ['blush', K.blushBase > 0 ? 'Has rosy cheeks all the time (Rosy cheeks, Face tab).' : `Blushes when attention passes ${pct(clamp(glad, 0, 1))} and you are closer than 60 cm${K.shy > 0.14 ? ', and when it feels shy' : ''}.`],
+    ['avert', K.shy > 0.14 ? `Looks away about every ${(3.6 / (0.3 + K.shy * 1.5)).toFixed(1)} seconds for about ${(0.75 * (0.7 + K.shy)).toFixed(1)} s (Shyness ${pct(K.shy)}).` : 'Holds your gaze and never looks away (Shyness under 15%).'],
+    ['lean', K.space < 0.4 ? 'Leans in when you come closer than 50 cm.' : K.space > 0.6 ? 'Backs away when you come closer than 50 cm.' : 'Mostly stays put when you come close.'],
+    ['switch', `With several people, it switches only when someone is clearly closer for ${K.rivalT.toFixed(1)} seconds (With several people).`],
+    ['bored', `Gets bored after ${Math.round(K.bored)} seconds with nobody around; boredom slowly lowers happiness (Patience).`],
+    ['wave', K.wave && G.arms ? 'Waves at each new person.' : K.wave ? 'Would wave, but has no arms (Body tab).' : 'Does not wave (Moves tab).'],
+    ['laugh', K.humor > 0.5 ? 'Bounces when it laughs (Playfulness).' : 'Laughs with closed eyes but without bouncing (Playfulness under 50%).'],
+    ['talk', `When talking, answers in up to ${K.words} words, mouth moving while it speaks. Each answer carries a mood that shows on its face.`],
+  ];
+}
+function active(now) {
+  const awake = B.state !== 'asleep' && B.state !== 'waking', near = B.target && B.target.dist < 0.5;
+  return { smile: awake && M.happy >= SMILE_AT, rest: awake && B.state === 'searching', warm: B.state === 'focused', swing: !!M.emote && now < M.emoteUntil,
+    lost: B.state === 'lost', blush: look.blush > 0.25, avert: !!B.avert, lean: B.state === 'focused' && near, switch: !!B.rival,
+    bored: B.state === 'searching' && B.t > K.bored, wave: now - wave.t0 < 1.5, laugh: M.emote === 'laugh' && now < M.emoteUntil, talk: M.talking || now < M.talkUntil || M.thinking };
+}
+const ruleEls = {};
+function drawRules() {
+  const list = $('rules');
+  for (const [id, text] of rules()) { if (!ruleEls[id]) { ruleEls[id] = el('li'); list.appendChild(ruleEls[id]); } ruleEls[id].textContent = text; }
+  $('brief').textContent = brief() + '\n\n' + style();
+}
+function brief() {
+  return [`You are ${name}, a small companion robot on a screen that can see people through a camera.`,
+    word3(val('cheer'), 'Your mood is low-key and a little gloomy.', 'Your mood is even.', 'You are sunny and upbeat.'),
+    word3(K.warm, 'You are reserved with people.', 'You are friendly.', 'You are openly affectionate.'),
+    word3(K.shy, 'You are bold and direct.', 'You are a little shy.', 'You are very shy and get flustered easily.'),
+    word3(K.humor, 'You are serious and do not joke.', 'You make the odd light joke.', 'You are playful and silly.'),
+    word3(val('caring'), 'You are matter-of-fact about feelings.', 'You notice how people feel.', 'You care a lot about how people feel and gently check in.'),
+    word3(val('curiosity'), 'You are not very curious.', 'You are curious.', 'You are curious about everything.'),
+    word3(val('sensitive'), 'Your feelings are steady.', 'Your feelings show.', 'Your feelings swing strongly.'),
+    word3(K.sad, 'You shrug off goodbyes.', 'You notice when people leave.', 'You miss people when they leave.')].join(' ');
+}
+function style() {
+  const lang = pick('lang');
+  return [`Answer in at most ${K.words} words.`,
+    word3(val('formal'), 'Talk casually.', 'Talk in a natural, friendly way.', 'Talk politely and formally.'),
+    word3(val('questions'), 'Rarely ask questions.', 'Sometimes ask a question back.', 'Often ask a curious question back.'),
+    lang === 'Auto' ? 'Reply in the language the person uses.' : `Always reply in ${lang}.`].join(' ');
+}
+let lastMood = '', lastBlush = false, lastBored = false, lastDraw = 0;
+function liveView(now) {
+  if (now - lastDraw < 0.25) return; lastDraw = now;
+  const awake = B.state !== 'asleep' && B.state !== 'waking';
+  const mood = !awake ? 'asleep' : M.happy >= GRIN_AT ? 'grin' : M.happy >= SMILE_AT ? 'smile' : M.happy < FROWN_AT ? 'frown' : 'neutral';
+  if (lastMood && mood !== lastMood && awake && lastMood !== 'asleep') {
+    const h = pct(M.happy);
+    note(mood === 'grin' ? `Started grinning: happiness ${h} rose above ${pct(GRIN_AT)}.` : mood === 'smile' ? (lastMood === 'grin' ? `Calmed to a smile: happiness ${h} fell below ${pct(GRIN_AT)}.` : `Started smiling: happiness ${h} rose above ${pct(SMILE_AT)}.`)
+      : mood === 'frown' ? `Started frowning: happiness ${h} fell below ${pct(FROWN_AT)}.` : `Stopped ${lastMood === 'frown' ? 'frowning' : 'smiling'}: happiness is ${h}.`);
+  }
+  lastMood = mood;
+  const blushing = look.blush > 0.25 && K.blushBase === 0;
+  if (blushing && !lastBlush && !B.avert && B.state === 'focused') note(`Blushed: attention ${pct(B.focus)} and you are about ${Math.round(B.target ? B.target.dist * 100 : 0)} cm away.`);
+  lastBlush = blushing;
+  const bored = B.state === 'searching' && B.t > K.bored;
+  if (bored && !lastBored) note(`Got bored: nobody around for ${Math.round(K.bored)} seconds.`);
+  lastBored = bored;
+  if (builder.hidden || tab !== 'mind') return;
+  $('nowHappy').style.width = pct(M.happy); $('nowHappyV').textContent = pct(M.happy);
+  $('nowFocus').style.width = pct(B.focus); $('nowFocusV').textContent = pct(B.focus);
+  const emo = M.emote && now < M.emoteUntil ? M.emote : null;
+  $('feel').textContent = !awake ? 'Asleep' : M.listening ? 'Listening to you' : M.thinking ? 'Thinking' : emo ? 'Feeling ' + emo : { grin: 'Very happy', smile: 'Happy', neutral: 'Neutral', frown: 'Down' }[mood];
+  const on = active(now);
+  for (const id in ruleEls) ruleEls[id].classList.toggle('on', !!on[id]);
+  if (logDirty) { logDirty = false; const ol = $('log'); ol.textContent = ''; (LOG.length ? LOG : ['Nothing has happened yet.']).forEach(t => ol.appendChild(el('li', null, t))); }
+}
+
+/* ---------- talking with Claude: typed or spoken, answered in character ---------- */
+const AI = { sample: null, dict: null, tts: null, checked: false };
+const chatLog = $('chatLog'), sayInput = $('sayInput'), chatNote = $('chatNote'), micBtn = $('micBtn'), bubble = $('bubble');
+const MOODS = { happy: 0.12, laugh: 0.18, sad: -0.2, surprised: 0.04, shy: 0.05, thinking: 0, calm: 0, worried: -0.1 };
+let history = [], busy = null, bubbleTimer = 0, dictBase = '', autoSend = false;
+
+function addMsg(who, text) {
+  const p = el('p', { class: 'msg ' + who, dir: 'auto' });
+  if (who === 'bot') p.appendChild(el('small', null, name));
+  const span = el('span', null, text); p.appendChild(span); chatLog.appendChild(p); chatLog.scrollTop = chatLog.scrollHeight; return span;
+}
+function showBubble(text, hold) {
+  clearTimeout(bubbleTimer); bubble.textContent = text; bubble.hidden = !text;
+  if (text && !hold) bubbleTimer = setTimeout(() => { bubble.hidden = true; }, 9000);
+}
+function stateWords() {
+  const n = P.tracks.filter(k => k.ok).length;
+  return `You are ${B.state === 'focused' ? 'focused on the person' : B.state === 'lost' ? 'looking for someone who just left' : 'awake'}, your happiness is ${pct(M.happy)}, and ${n === 0 ? 'nobody is' : n === 1 ? 'one person is' : n + ' people are'} in view${P.mode === 'practice' ? ' (on this screen a finger stands in for a person)' : ''}.`;
+}
+async function sayAloud(text, mine) {
+  const words = text.split(/\s+/).length;
+  if (!AI.tts || !K.speak) { M.talkUntil = performance.now() / 1000 + Math.min(8, 0.9 + words * 0.32); return; }
+  try {
+    const opts = { voice: K.speakVoice, rate: K.speakRate };
+    if (mine) opts.language = 'en'; else if (pick('lang') !== 'Auto') opts.language = pick('lang') === 'Hebrew' ? 'he' : 'en';
+    await AI.tts.speak(text, opts);
+  } catch (err) {
+    if (err && err.code === 'not_granted') { AI.tts = null; chatNote.textContent = 'Spoken answers were turned off for this page. Answers still show as text.'; }
+    M.talkUntil = performance.now() / 1000 + Math.min(8, 0.9 + words * 0.32);
+  }
+}
+async function send(text) {
+  text = String(text || '').trim(); if (!text) return;
+  if (!AI.sample) { chatNote.textContent = 'Talking needs Claude, which is only available when this page is open in Claude.'; return; }
+  if (P.mode === 'off') { sound.ready(); goLive('practice'); }
+  if (busy) busy.abort();
+  const ctl = new AbortController(); busy = ctl;
+  try { if (AI.tts) AI.tts.stop(); } catch (err) {}
+  sayInput.value = ''; addMsg('me', text);
+  const now = performance.now() / 1000; M.attendUntil = now + 20; M.thinking = true; showBubble('…', true);
+  const instructions = `${brief()} ${style()}\n${stateWords()}\nYour words are spoken aloud, so use plain sentences: no markdown, lists or emoji. Stay in character, stay kind, and never pretend to be human.\nStart every reply with exactly one mood tag in square brackets, chosen from: [happy] [laugh] [sad] [surprised] [shy] [thinking] [calm] [worried]. Then your words. Example: [happy] Oh, it's you again!`;
+  const msgs = history.slice(-12).concat([{ role: 'user', content: `${instructions}\n\nThe person says: ${text}` }]);
+  history.push({ role: 'user', content: text });
+  let span = null, shown = '';
+  const parse = raw => { const m = /^\s*\[([a-z]+)\]\s*/i.exec(raw); return { tag: m ? m[1].toLowerCase() : null, words: m ? raw.slice(m[0].length) : /^\s*\[/.test(raw) ? '' : raw }; };
+  try {
+    const res = await AI.sample(msgs, { cache: false, modelTier: 'quick', signal: ctl.signal, onText: ({ text: t }) => {
+      const p = parse(t || ''); if (!p.words) return;
+      M.thinking = false; shown = p.words;
+      if (!span) span = addMsg('bot', ''); span.textContent = shown; showBubble(shown, true); chatLog.scrollTop = chatLog.scrollHeight;
+    } });
+    if (busy !== ctl) return;
+    const p = parse(res.text || ''), words = (p.words || shown).trim() || '…', tag = MOODS[p.tag] !== undefined ? p.tag : 'calm';
+    if (!span) span = addMsg('bot', ''); span.textContent = words; showBubble(words);
+    history.push({ role: 'assistant', content: `[${tag}] ${words}` });
+    M.thinking = false; M.emote = tag; M.emoteUntil = performance.now() / 1000 + 2.8; M.attendUntil = performance.now() / 1000 + 20;
+    nudge(MOODS[tag], `Talked with you; Claude tagged the answer "${tag}"`);
+    if (tag === 'laugh' && K.humor > 0.5) note(`Laughed and bounced (Playfulness ${pct(K.humor)}).`);
+    await sayAloud(words);
+  } catch (err) {
+    if (busy !== ctl || (err && err.name === 'AbortError')) return;
+    M.thinking = false; showBubble('');
+    const code = err && err.code;
+    chatNote.textContent = code === 'not_granted' ? 'Talking with Claude was not allowed for this page. Press Send again to be asked once more.'
+      : code === 'rate_limited' ? 'Too many messages in a short time. Wait a minute, then try again.'
+      : 'Claude could not answer just now. Check the connection and try again.';
+    history.pop();
+  } finally { if (busy === ctl) busy = null; }
+}
+$('sayForm').addEventListener('submit', e => { e.preventDefault(); if (M.listening && AI.dict) { autoSend = true; AI.dict.stop().catch(() => {}); return; } send(sayInput.value); });
+micBtn.onclick = () => {
+  if (!AI.dict) return;
+  if (M.listening) { autoSend = true; AI.dict.stop().catch(() => {}); return; }
+  try { if (AI.tts) AI.tts.stop(); } catch (err) {}
+  dictBase = sayInput.value.trim(); autoSend = true;
+  AI.dict.start().catch(err => {
+    M.listening = false; micBtn.setAttribute('aria-pressed', 'false'); micBtn.textContent = 'Speak';
+    if (err && err.code === 'not_granted') { micBtn.hidden = true; chatNote.textContent = 'The microphone was not allowed. You can still type.'; }
+  });
+};
+async function connectAI() {
+  const use = n => (window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null));
+  const [sample, dict, tts] = await Promise.all([use('sample'), use('dictation'), use('tts')]);
+  Object.assign(AI, { sample, dict, tts, checked: true });
+  if (!sample) {
+    chatNote.textContent = `Talking with ${name} uses Claude, so it only works when this page is open in Claude. Everything else on this page still works.`;
+    sayInput.disabled = $('sayBtn').disabled = true; sayInput.placeholder = 'Open in Claude to talk'; return;
+  }
+  chatNote.textContent = (dict ? 'Type, or press Speak and talk. ' : 'Type a message. ') + (tts ? `${name} answers out loud and on screen.` : `${name} answers on screen.`) + ' Messages go to Claude on your account; nothing is saved.';
+  if (!chatLog.children.length) addMsg('bot', `Say hi. I'll answer in my own personality.`);
+  if (dict) {
+    micBtn.hidden = false;
+    dict.onPartial(({ text }) => { sayInput.value = (dictBase ? dictBase + ' ' : '') + text; });
+    dict.onFinal(({ text }) => { dictBase = (dictBase ? dictBase + ' ' : '') + text; sayInput.value = dictBase; });
+    dict.onState(({ state, reason }) => {
+      M.listening = state === 'listening'; micBtn.setAttribute('aria-pressed', String(M.listening)); micBtn.textContent = M.listening ? 'Stop' : 'Speak';
+      if (M.listening) { M.attendUntil = performance.now() / 1000 + 30; if (P.mode === 'off') goLive('practice'); }
+      else if (autoSend && reason !== 'hidden') { autoSend = false; send(sayInput.value); }
+    });
+  }
+  if (tts) tts.onState(({ state }) => { M.talking = state === 'speaking'; });
+}
+$('talkBtn').onclick = () => { openBuilder(); showTab('talk'); };
+
 /* ---------- the loop ---------- */
-let last = performance.now(), tintShown = '';
+let last = performance.now(), tintShown = '', chatNext = 0;
 function frame(ms) {
   requestAnimationFrame(frame);
   const now = ms / 1000, dt = clamp((ms - last) / 1000, 0.001, 0.05); last = ms;
+  view.d += (viewT.d - view.d) * ease(8, dt); view.ty += (viewT.ty - view.ty) * ease(8, dt);
+  camera.position.set(0, view.ty, view.d); camera.lookAt(0, view.ty, 0); camera.updateMatrixWorld();
+  pitch0 = Math.atan2(view.ty - G.headY, view.d);     // looking "at you" means looking at the virtual camera
   if (P.mode === 'camera') pump(ms, now);
-  else if (P.mode === 'practice') { ingest(fingerDets(), now); drawMarks(); }
+  else if (P.mode === 'practice') { ingest(fingerDets().concat(demoDets(now)), now); drawMarks(); }
   think(dt, now); animate(dt, now);
   renderer.render(scene, camera);
+  if (sound.on && K.chatty > 0.04 && now > chatNext && !M.talking && !M.thinking && now > M.talkUntil && (B.state === 'searching' || B.state === 'focused')) { if (chatNext) sound.chat(); chatNext = now + rand(4, 10) / (0.25 + K.chatty * 1.5); }
   const tint = `rgb(${look.col.map(v => Math.round(v)).join(',')})`;
   if (tint !== tintShown) { tintShown = tint; document.documentElement.style.setProperty('--state', tint); }
-  hud();
+  hud(); liveView(now);
 }
-window.ollo = { brain: B, senses: P, fingers };
-requestAnimationFrame(frame);
+
+let started = false;
+function start(data) {
+  if (started) return; started = true;
+  buildControls();
+  if (!(load(location.hash.slice(1)) || load(data && data.code) || load(store.get(KEY)))) sync();
+  drawSaved(); showTab('start'); connectAI();
+  requestAnimationFrame(frame);
+}
+window.companion = { brain: B, senses: P, fingers, code: encode, load, decode, mood: M, rules, brief, style, send };
+const hot = window.claude && window.claude.hot;
+try { if (hot && hot.snapshot) hot.snapshot(() => ({ code: encode() })); } catch (err) {}
+if (hot && hot.ready) { try { hot.ready(start); } catch (err) {} setTimeout(() => start({}), 1500); } else start((hot && hot.data) || {});
 })();
 </script>
 </body>

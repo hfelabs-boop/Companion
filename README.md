@@ -12,6 +12,16 @@ A small 3D bot that uses the camera to look for people. When it finds a face it 
 - **Several people:** stays with one, glances at the others, switches only if someone is clearly closer for a while.
 - **Lost:** looks toward where the person left, then goes back to searching.
 
+### Build your own
+
+Press **Build your own companion** to change looks (body, face, colours), movement, personality traits and how it talks. The **Personality** tab shows the rules behind each reaction (when it smiles, blushes, looks away, gets bored) with live numbers, a mood meter and a log of what it just did and why.
+
+Each companion has a short share code; opening the page with `#code` at the end of the address loads that companion.
+
+### Talk to it
+
+The **Talk** tab sends messages to Claude, which answers in the companion's personality with a mood that shows on its face. Speaking, spoken answers and chat only work when the page is open inside Claude; on other sites everything else still works.
+
 Video is processed in the browser. Nothing is recorded or sent anywhere.
 
 ### Run it
