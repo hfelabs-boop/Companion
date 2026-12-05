@@ -14,9 +14,9 @@ A small 3D bot that uses the camera to look for people. When it finds a face it 
 
 ### Build your own
 
-Press **Build your own companion** to change looks (body, face, colours), movement, personality traits and how it talks. The **Personality** tab shows the rules behind each reaction (when it smiles, blushes, looks away, gets bored) with live numbers, a mood meter and a log of what it just did and why.
+Press **Build your own companion** to change looks (body, face, colours), movement and personality traits. The **Personality** tab shows the rules behind each reaction (when it smiles, blushes, looks away, gets bored) with live numbers, a mood meter and a log of what it just did and why.
 
-Each companion has a short share code; opening the page with `#code` at the end of the address loads that companion.
+The companion you build is remembered in this browser.
 
 ### Styles
 
@@ -26,9 +26,6 @@ Five body styles change the whole shape: **Classic** (round), **Tactical** (face
 
 With the camera on, Ollo reads the face it is focused on: smile, open mouth, raised eyebrows, frown, blinks, head tilt and whether you are looking at it. Two personality sliders set how it responds: **Copies your expressions** (it smiles back, widens its eyes, tilts its head, blinks back) and **Catches your mood** (your smile raises its happiness, a frown lowers it). When you look away, it looks where you look.
 
-### Talk to it
-
-The **Talk** tab sends messages to Claude, which answers in the companion's personality with a mood that shows on its face. Speaking, spoken answers and chat only work when the page is open inside Claude; on other sites everything else still works.
 
 Video is processed in the browser. Nothing is recorded or sent anywhere.
 

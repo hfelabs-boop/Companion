@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Companion Builder</title>
+<title>Ollo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
@@ -40,7 +40,6 @@ body.building .hint{display:block}
   <canvas id="stage" aria-label="A small companion bot that looks at the people it sees"></canvas>
   <div id="marks" aria-hidden="true"></div>
   <p class="hint" id="hint" hidden>Drag here to play a person</p>
-  <p class="bubble" id="bubble" dir="auto" aria-live="polite" hidden></p>
 </div>
 
 <style>
@@ -111,7 +110,6 @@ body.building .dock{display:none}
   <div class="live" id="livePanel" hidden>
     <button class="chip" id="sleepBtn" type="button">Put Ollo to sleep</button>
     <button class="chip" id="buildBtn2" type="button">Build</button>
-    <button class="chip" id="talkBtn" type="button">Talk</button>
     <button class="chip" id="camBtn" type="button" hidden>Use the camera</button>
     <button class="chip" id="switchBtn" type="button" hidden>Switch camera</button>
     <button class="chip" id="viewBtn" type="button" aria-pressed="true" hidden>Camera view</button>
@@ -158,18 +156,6 @@ body.building .dock{display:none}
 .rules li{font-size:13px;line-height:1.4;padding:8px 10px 8px 12px;border-radius:10px;border:1px solid var(--line);border-left:3px solid var(--line);color:var(--muted)}
 .rules li.on{color:var(--ink);border-left-color:var(--lock);background:rgba(255,255,255,.05)}
 .brief{font-size:13px;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;white-space:pre-line}
-.chat{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow-y:auto;margin-bottom:10px}
-.msg{max-width:86%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.4;margin:0;overflow-wrap:anywhere}
-.msg.me{align-self:flex-end;background:rgba(255,255,255,.1)}
-.msg.bot{align-self:flex-start;border:1px solid var(--line)}
-.msg small{display:block;font-size:11px;color:var(--lock);margin-bottom:2px}
-.say{display:flex;gap:8px;margin:0}
-.say input{flex:1;min-width:0;font-size:16px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:9px 14px}
-.say .chip{padding:9px 14px}
-.mic[aria-pressed="true"]{background:#ff6b5e;color:#1c0503;border-color:transparent}
-.bubble{position:absolute;left:50%;transform:translateX(-50%);bottom:132px;width:max-content;max-width:min(86%,440px);margin:0;padding:10px 14px;border-radius:16px;background:rgba(12,18,30,.9);border:1px solid var(--line);font-size:14px;line-height:1.4;pointer-events:none}
-body.building .bubble{bottom:28px}
-@media (min-width:760px){.bubble{bottom:84px}body.building .bubble{bottom:84px}}
 @media (min-width:760px){.builder{left:auto;top:0;height:auto;width:var(--side);border-radius:0;border-top:0;border-left:1px solid var(--line)}}
 </style>
 <section class="builder" id="builder" hidden aria-label="Build your companion">
@@ -209,40 +195,10 @@ body.building .bubble{bottom:28px}
       <ul class="rules" id="rules"></ul>
       <p class="note">These come from the sliders above. The highlighted rule is acting right now.</p>
     </div>
-    <div class="row" data-tab="mind">
-      <span class="lab">What Claude is told when you talk</span>
-      <p class="brief" id="brief" dir="auto"></p>
-    </div>
-    <div class="row" data-tab="talk">
-      <div class="chat" id="chatLog"></div>
-      <form class="say" id="sayForm">
-        <button class="chip mic" id="micBtn" type="button" aria-pressed="false" hidden>Speak</button>
-        <input id="sayInput" type="text" dir="auto" autocomplete="off" placeholder="Say something" aria-label="Message">
-        <button class="chip solid" id="sayBtn" type="submit">Send</button>
-      </form>
-      <p class="note" id="chatNote">Checking whether talking is available here…</p>
-    </div>
-    <div data-tab="talk" id="slot-talk"></div>
-    <div class="row" data-tab="talk">
-      <span class="lab">Little sounds</span>
+    <div data-tab="moves" id="slot-moves"></div>
+    <div class="row" data-tab="moves">
+      <span class="lab">Try the sounds</span>
       <div class="opts"><button class="opt" id="voiceSound" type="button" aria-pressed="false">Turn sound on</button><button class="opt" id="voiceTry" type="button">Play hello</button></div>
-    </div>
-    <div class="row" data-tab="share">
-      <label for="codeOut">This companion's code</label>
-      <input id="codeOut" type="text" readonly>
-      <div class="opts"><button class="opt" id="copyCode" type="button">Copy code</button><button class="opt" id="copyLink" type="button" hidden>Copy link</button></div>
-      <p class="note" id="copyNote">Anyone who loads this code gets the same companion.</p>
-    </div>
-    <div class="row" data-tab="share">
-      <label for="codeIn">Load a code</label>
-      <input id="codeIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a code here">
-      <div class="opts"><button class="opt" id="loadCode" type="button">Load</button></div>
-      <p class="note" id="loadNote" hidden></p>
-    </div>
-    <div class="row" data-tab="share" id="savedRow">
-      <span class="lab">Saved on this device</span>
-      <div class="opts" id="savedList"></div>
-      <div class="opts"><button class="opt" id="saveBtn" type="button">Save this companion</button></div>
     </div>
   </div>
 </section>
@@ -325,8 +281,8 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
   sl('warmth', 'mind', 'Friendliness', 'Reserved', 'Affectionate', 0.5, { demo: 'focus' }),
   sl('shy', 'mind', 'Shyness', 'Bold', 'Shy', 0.06, { demo: 'focus' }),
   sl('sensitive', 'mind', 'Sensitivity', 'Steady', 'Sensitive', 0.5),
-  sl('humor', 'mind', 'Playfulness', 'Serious', 'Silly', 0.5),
-  sl('caring', 'mind', 'Caring', 'Matter-of-fact', 'Very caring', 0.5),
+  sl('humor', 'hidden', 'Playfulness', 'Serious', 'Silly', 0.5),
+  sl('caring', 'hidden', 'Caring', 'Matter-of-fact', 'Very caring', 0.5),
   sl('curiosity', 'mind', 'Curiosity', 'Lazy', 'Restless', 0.5, { demo: 'search' }),
   sl('patience', 'mind', 'Patience when nobody is around', 'Bored fast', 'Never bored', 0.5),
   sl('warmup', 'mind', 'Warming up to someone', 'Instant', 'Slow', 0.47, { demo: 'focus' }),
@@ -337,24 +293,23 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
   sl('mirror', 'mind', 'Copies your expressions', 'Not at all', 'Like a mirror', 0.6),
   sl('catchMood', 'mind', 'Catches your mood', 'Not at all', 'Strongly', 0.6),
 
-  hd('talk', 'How it talks'),
-  sl('replyLen', 'talk', 'Answer length', 'A few words', 'A few sentences', 0.3),
-  sl('formal', 'talk', 'Tone', 'Casual', 'Formal', 0.3),
-  sl('questions', 'talk', 'Asks you questions', 'Rarely', 'Often', 0.4),
-  ch('lang', 'talk', 'Language', ['Auto', 'English', 'Hebrew'], 'Auto'),
-  hd('talk', 'Its voice'),
-  ch('speakOn', 'talk', 'Speaks its answers aloud', ['On', 'Off'], 'On'),
-  ch('speakVoice', 'talk', 'Speaking voice', ['Buttery', 'Airy', 'Glassy', 'Rounded'], 'Buttery', { demo: 'speak' }),
-  sl('talkRate', 'talk', 'Speaking speed', 'Slow', 'Fast', 0.5, { demo: 'speak' }),
-  ch('voice', 'talk', 'Little sounds', ['Chirp', 'Bubble', 'Robot'], 'Chirp', { demo: 'sound' }),
-  sl('pitch', 'talk', 'Sound pitch', 'Low', 'High', 0.5, { demo: 'sound' }),
-  sl('chatty', 'talk', 'Chirps on its own', 'Quiet', 'Often', 0.25),
+  sl('replyLen', 'hidden', 'Answer length', 'A few words', 'A few sentences', 0.3),
+  sl('formal', 'hidden', 'Tone', 'Casual', 'Formal', 0.3),
+  sl('questions', 'hidden', 'Asks you questions', 'Rarely', 'Often', 0.4),
+  ch('lang', 'hidden', 'Language', ['Auto', 'English', 'Hebrew'], 'Auto'),
+  ch('speakOn', 'hidden', 'Speaks its answers aloud', ['On', 'Off'], 'On'),
+  ch('speakVoice', 'hidden', 'Speaking voice', ['Buttery', 'Airy', 'Glassy', 'Rounded'], 'Buttery', { demo: 'speak' }),
+  sl('talkRate', 'hidden', 'Speaking speed', 'Slow', 'Fast', 0.5, { demo: 'speak' }),
+  hd('moves', 'Little sounds'),
+  ch('voice', 'moves', 'Sound type', ['Chirp', 'Bubble', 'Robot'], 'Chirp', { demo: 'sound' }),
+  sl('pitch', 'moves', 'Sound pitch', 'Low', 'High', 0.5, { demo: 'sound' }),
+  sl('chatty', 'moves', 'Chirps on its own', 'Quiet', 'Often', 0.25),
 ];
 const CODE = ['shell', 'trim', 'finish', 'headSize', 'headShape', 'neck', 'bodySize', 'bodyShape', 'ears', 'earLen', 'arms', 'chest',
   'eyeShape', 'eyeSize', 'eyeGap', 'pupil', 'pupilSize', 'mouth', 'cheeks', 'lids', 'screen', 'screenRound', 'tint', 'colSeek', 'colLock', 'colLost',
   'energy', 'speed', 'follow', 'tilt', 'blink', 'curiosity', 'patience', 'warmup', 'loyal', 'missing', 'warmth', 'shy', 'space', 'wave', 'voice', 'pitch', 'chatty',
   'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate', 'mirror', 'catchMood', 'style', 'pattern', 'faceDeco'];   // add new settings at the end only
-const TABS = [['start', 'Start'], ['body', 'Body'], ['face', 'Face'], ['moves', 'Moves'], ['mind', 'Personality'], ['talk', 'Talk'], ['share', 'Share']];
+const TABS = [['start', 'Start'], ['body', 'Body'], ['face', 'Face'], ['moves', 'Moves'], ['mind', 'Personality']];
 const BY = {};
 SCHEMA.forEach(it => { if (it.type !== 'head') BY[it.key] = it; });
 const PARAMS = CODE.map(k => BY[k]);
@@ -889,7 +844,6 @@ function demoDets(now) {
 }
 function runDemo(kind) {
   if (kind === 'sound') { sound.hello(); return; }
-  if (kind === 'speak') { sayAloud(`Hi, I'm ${name}. This is how I sound.`, true); return; }
   if (P.mode !== 'practice' || fingers.size) return;
   const now = performance.now() / 1000;
   if (kind === 'search') {
@@ -1252,11 +1206,6 @@ function hud() {
       sub = (n > 1 ? count + ' Staying with one of them.' : count) + (B.target && B.target.ex ? ` You look ${exLabel(B.target.ex)}${away(B.target.ex) ? ' and are looking away' : ''}.` : ''); break;
     default: headline = 'Where did you go?'; sub = 'Lost sight of you. Checking where you went.';
   }
-  if (B.state !== 'asleep' && B.state !== 'waking') {
-    if (M.listening) { headline = 'Listening'; sub = 'Speak, then press Stop.'; }
-    else if (M.thinking) { headline = 'Thinking'; sub = 'Working out what to say.'; }
-    else if (M.talking || performance.now() / 1000 < M.talkUntil) { headline = 'Talking'; }
-  }
   const pct = Math.round(B.focus * 100), key = headline + '|' + sub + '|' + pct;
   if (key === shown) return; shown = key;
   stateText.textContent = headline; subText.textContent = sub; meterFill.style.width = pct + '%'; meterNum.textContent = pct + '%';
@@ -1324,13 +1273,12 @@ let saveTimer = 0, tab = 'start';
 function persist() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const code = encode(); $('codeOut').value = code; store.set(KEY, code);
-    try { if (location.hash !== '#' + code) location.replace('#' + code); } catch (err) {}
+    store.set(KEY, encode());
   }, 350);
 }
 function sync() {
   PARAMS.forEach(it => { if (it.set) it.set(cfg[it.key]); });
-  nameInput.value = name; rename(); apply(); $('codeOut').value = encode(); drawRules();
+  nameInput.value = name; rename(); apply(); drawRules();
 }
 function load(code) {
   const d = decode(code); if (!d) return false;
@@ -1349,11 +1297,11 @@ function showTab(id) {
 }
 function buildControls() {
   for (const [id, label] of TABS) { const b = el('button', { type: 'button', role: 'tab', id: 'tab-' + id, 'data-tab': id, 'aria-selected': 'false' }, label); b.onclick = () => showTab(id); $('tabs').appendChild(b); }
-  const shareRow = panel.querySelector('[data-tab="share"]');
   const headed = {};
   for (const it of SCHEMA) {
+    if (it.tab === 'hidden') continue;
     const row = el('div', { class: it.type === 'head' ? 'grp' : 'row', 'data-tab': it.tab }), id = 'p-' + it.key;
-    if (it.type === 'head') { row.textContent = it.label; if (!headed[it.tab] && it.tab !== 'talk' && it.tab !== 'mind') { headed[it.tab] = true; row.classList.add('first'); } }
+    if (it.type === 'head') { row.textContent = it.label; if (!headed[it.tab] && it.tab !== 'mind') { headed[it.tab] = true; row.classList.add('first'); } }
     else if (it.type === 'slider') {
       const inp = el('input', { type: 'range', id, min: 0, max: STEPS, step: 1 }), ends = el('div', { class: 'ends' });
       inp.addEventListener('input', () => change(it, +inp.value));
@@ -1369,7 +1317,7 @@ function buildControls() {
       box.append(...btns); row.append(el('span', { class: 'lab', id: id + '-l' }, it.label), box);
       it.set = v => btns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === v)));
     }
-    panel.insertBefore(row, $('slot-' + it.tab) || shareRow);
+    panel.insertBefore(row, $('slot-' + it.tab) || null);
   }
   let group = '';
   for (const p of PRESETS) {
@@ -1400,39 +1348,6 @@ $('randomBtn').onclick = () => {
   name = NAMES[Math.floor(Math.random() * NAMES.length)]; sync(); persist(); runDemo('focus');
 };
 
-async function copy(text, field, note, done) {
-  let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; } catch (err) {}
-  if (!ok) { field.focus(); field.select(); }
-  note.textContent = ok ? done : 'Copying is blocked here. The code is selected: copy it by hand.';
-}
-$('copyCode').onclick = () => copy(encode(), $('codeOut'), $('copyNote'), 'Code copied. Anyone who loads it gets the same companion.');
-$('copyLink').onclick = () => copy(location.href.split('#')[0] + '#' + encode(), $('codeOut'), $('copyNote'), 'Link copied. It opens this page with this companion.');
-let framed = true; try { framed = window.self !== window.top; } catch (err) {}
-$('copyLink').hidden = framed || !/^https?:$/.test(location.protocol);
-$('loadCode').onclick = () => {
-  const ok = load($('codeIn').value), note = $('loadNote');
-  note.hidden = false; note.textContent = ok ? `Loaded ${name}.` : 'That is not a companion code. A code starts with c1- and has no spaces.';
-  if (ok) { $('codeIn').value = ''; persist(); runDemo('focus'); }
-};
-
-function savedCodes() { try { const a = JSON.parse(store.get(KEY_SAVED) || '[]'); return Array.isArray(a) ? a.filter(c => decode(c)).slice(0, 12) : []; } catch (err) { return []; } }
-function drawSaved() {
-  const list = $('savedList'), codes = savedCodes(); list.textContent = '';
-  if (!codes.length) list.appendChild(el('span', { class: 'note' }, 'Nothing saved yet.'));
-  codes.forEach((code, i) => {
-    const nm = decode(code).name, go = el('button', { type: 'button', class: 'opt' }, nm), del = el('button', { type: 'button', class: 'opt x', 'aria-label': 'Remove ' + nm }, 'Remove');
-    go.onclick = () => { load(code); persist(); runDemo('focus'); };
-    del.onclick = () => { const a = savedCodes(); a.splice(i, 1); store.set(KEY_SAVED, JSON.stringify(a)); drawSaved(); };
-    const pair = el('span', { class: 'saved' }); pair.append(go, del); list.appendChild(pair);
-  });
-}
-$('saveBtn').onclick = () => {
-  const code = encode(), a = savedCodes().filter(c => c !== code); a.unshift(code);
-  if (!store.set(KEY_SAVED, JSON.stringify(a.slice(0, 12)))) { $('savedList').textContent = 'This browser does not allow saving here. Copy the code instead.'; return; }
-  drawSaved();
-};
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== encode()) load(h); });
 
 /* ---------- personality made visible: the rules, the live mood, and what Claude is told ---------- */
 const pct = v => Math.round(v * 100) + '%';
@@ -1443,7 +1358,7 @@ function rules() {
     ['smile', `Smiles when happiness is above ${pct(SMILE_AT)}, grins above ${pct(GRIN_AT)}, frowns below ${pct(FROWN_AT)}.`],
     ['rest', `With nothing going on, happiness settles at ${pct(K.rest)} (Cheerfulness), so it ${K.rest >= SMILE_AT ? 'smiles even when alone' : K.rest < FROWN_AT ? 'frowns when alone' : 'keeps a neutral face when alone'}.`],
     ['warm', `While focused on you, happiness climbs toward ${pct(eq)} (Friendliness), so it ${eq >= GRIN_AT ? 'ends up grinning' : eq >= SMILE_AT ? 'ends up smiling' : 'stays fairly neutral'}.`],
-    ['swing', `Each reply moves happiness by up to ${Math.round(25 * K.swing)} points, and a feeling fades in about ${Math.round(K.tau * 2.3)} seconds (Sensitivity).`],
+    ['swing', `Each event, like being noticed or losing you, moves happiness ${K.swing.toFixed(1)} times the normal amount, and a feeling fades in about ${Math.round(K.tau * 2.3)} seconds (Sensitivity).`],
     ['lost', `When you leave, happiness drops ${Math.round(22 * K.sad * K.swing)} points and it looks for you for ${K.lostT.toFixed(1)} seconds (When you leave).`],
     ['blush', K.blushBase > 0 ? 'Has rosy cheeks all the time (Rosy cheeks, Face tab).' : `Blushes when attention passes ${pct(clamp(glad, 0, 1))} and you are closer than 60 cm${K.shy > 0.14 ? ', and when it feels shy' : ''}.`],
     ['avert', K.shy > 0.14 ? `Looks away about every ${(3.6 / (0.3 + K.shy * 1.5)).toFixed(1)} seconds for about ${(0.75 * (0.7 + K.shy)).toFixed(1)} s (Shyness ${pct(K.shy)}).` : 'Holds your gaze and never looks away (Shyness under 15%).'],
@@ -1451,18 +1366,16 @@ function rules() {
     ['switch', `With several people, it switches only when someone is clearly closer for ${K.rivalT.toFixed(1)} seconds (With several people).`],
     ['bored', `Gets bored after ${Math.round(K.bored)} seconds with nobody around; boredom slowly lowers happiness (Patience).`],
     ['wave', K.wave && G.arms ? 'Waves at each new person.' : K.wave ? 'Would wave, but has no arms (Body tab).' : 'Does not wave (Moves tab).'],
-    ['laugh', K.humor > 0.5 ? 'Bounces when it laughs (Playfulness).' : 'Laughs with closed eyes but without bouncing (Playfulness under 50%).'],
     ['mirror', K.mirror > 0.02 ? `Copies your face at ${pct(K.mirror)}: its mouth moves ${pct(0.75 * K.mirror)} of the way toward your smile or frown, it opens its mouth when you open yours, widens its eyes when you raise your eyebrows, tilts its head when you tilt yours, and blinks back ${pct(K.mirror)} of the time.` : 'Does not copy your expressions.'],
     ['catch', K.catch > 0.02 ? `Catches your mood: while you smile, happiness rises up to ${Math.round(18 * K.catch)} points a second; while you frown, it falls up to ${Math.round(15 * K.catch)} points a second.` : 'Your expression does not change its mood.'],
     ['away', 'When you turn your head away, it looks where you are looking, and its attention grows 5 times slower.'],
-    ['talk', `When talking, answers in up to ${K.words} words, mouth moving while it speaks. Each answer carries a mood that shows on its face.`],
   ];
 }
 function active(now) {
   const awake = B.state !== 'asleep' && B.state !== 'waking', near = B.target && B.target.dist < 0.5, ex = B.state === 'focused' && B.target ? B.target.ex : null;
   return { smile: awake && M.happy >= SMILE_AT, rest: awake && B.state === 'searching', warm: B.state === 'focused', swing: !!M.emote && now < M.emoteUntil,
     lost: B.state === 'lost', blush: look.blush > 0.25, avert: !!B.avert, lean: B.state === 'focused' && near, switch: !!B.rival,
-    bored: B.state === 'searching' && B.t > K.bored, wave: now - wave.t0 < 1.5, laugh: M.emote === 'laugh' && now < M.emoteUntil, talk: M.talking || now < M.talkUntil || M.thinking,
+    bored: B.state === 'searching' && B.t > K.bored, wave: now - wave.t0 < 1.5, 
     mirror: !!ex && K.mirror > 0.02 && (ex.smile > 0.4 || ex.frown > 0.35 || ex.open > 0.25 || ex.brows > 0.3 || Math.abs(ex.roll) > 0.2),
     catch: !!ex && K.catch > 0.02 && (ex.smile > 0.3 || ex.frown > 0.3), away: away(ex) };
 }
@@ -1470,25 +1383,6 @@ const ruleEls = {};
 function drawRules() {
   const list = $('rules');
   for (const [id, text] of rules()) { if (!ruleEls[id]) { ruleEls[id] = el('li'); list.appendChild(ruleEls[id]); } ruleEls[id].textContent = text; }
-  $('brief').textContent = brief() + '\n\n' + style();
-}
-function brief() {
-  return [`You are ${name}, a small companion robot on a screen that can see people through a camera.`,
-    word3(val('cheer'), 'Your mood is low-key and a little gloomy.', 'Your mood is even.', 'You are sunny and upbeat.'),
-    word3(K.warm, 'You are reserved with people.', 'You are friendly.', 'You are openly affectionate.'),
-    word3(K.shy, 'You are bold and direct.', 'You are a little shy.', 'You are very shy and get flustered easily.'),
-    word3(K.humor, 'You are serious and do not joke.', 'You make the odd light joke.', 'You are playful and silly.'),
-    word3(val('caring'), 'You are matter-of-fact about feelings.', 'You notice how people feel.', 'You care a lot about how people feel and gently check in.'),
-    word3(val('curiosity'), 'You are not very curious.', 'You are curious.', 'You are curious about everything.'),
-    word3(val('sensitive'), 'Your feelings are steady.', 'Your feelings show.', 'Your feelings swing strongly.'),
-    word3(K.sad, 'You shrug off goodbyes.', 'You notice when people leave.', 'You miss people when they leave.')].join(' ');
-}
-function style() {
-  const lang = pick('lang');
-  return [`Answer in at most ${K.words} words.`,
-    word3(val('formal'), 'Talk casually.', 'Talk in a natural, friendly way.', 'Talk politely and formally.'),
-    word3(val('questions'), 'Rarely ask questions.', 'Sometimes ask a question back.', 'Often ask a curious question back.'),
-    lang === 'Auto' ? 'Reply in the language the person uses.' : `Always reply in ${lang}.`].join(' ');
 }
 let lastFace = '', faceSeen = {}, lastMood = '', lastBlush = false, lastBored = false, lastDraw = 0;
 function liveView(now) {
@@ -1528,115 +1422,11 @@ function liveView(now) {
   $('nowHappy').style.width = pct(M.happy); $('nowHappyV').textContent = pct(M.happy);
   $('nowFocus').style.width = pct(B.focus); $('nowFocusV').textContent = pct(B.focus);
   const emo = M.emote && now < M.emoteUntil ? M.emote : null;
-  $('feel').textContent = !awake ? 'Asleep' : M.listening ? 'Listening to you' : M.thinking ? 'Thinking' : emo ? 'Feeling ' + emo : { grin: 'Very happy', smile: 'Happy', neutral: 'Neutral', frown: 'Down' }[mood];
+  $('feel').textContent = !awake ? 'Asleep' : emo ? 'Feeling ' + emo : { grin: 'Very happy', smile: 'Happy', neutral: 'Neutral', frown: 'Down' }[mood];
   const on = active(now);
   for (const id in ruleEls) ruleEls[id].classList.toggle('on', !!on[id]);
   if (logDirty) { logDirty = false; const ol = $('log'); ol.textContent = ''; (LOG.length ? LOG : ['Nothing has happened yet.']).forEach(t => ol.appendChild(el('li', null, t))); }
 }
-
-/* ---------- talking with Claude: typed or spoken, answered in character ---------- */
-const AI = { sample: null, dict: null, tts: null, checked: false };
-const chatLog = $('chatLog'), sayInput = $('sayInput'), chatNote = $('chatNote'), micBtn = $('micBtn'), bubble = $('bubble');
-const MOODS = { happy: 0.12, laugh: 0.18, sad: -0.2, surprised: 0.04, shy: 0.05, thinking: 0, calm: 0, worried: -0.1 };
-let history = [], busy = null, bubbleTimer = 0, dictBase = '', autoSend = false;
-
-function addMsg(who, text) {
-  const p = el('p', { class: 'msg ' + who, dir: 'auto' });
-  if (who === 'bot') p.appendChild(el('small', null, name));
-  const span = el('span', null, text); p.appendChild(span); chatLog.appendChild(p); chatLog.scrollTop = chatLog.scrollHeight; return span;
-}
-function showBubble(text, hold) {
-  clearTimeout(bubbleTimer); bubble.textContent = text; bubble.hidden = !text;
-  if (text && !hold) bubbleTimer = setTimeout(() => { bubble.hidden = true; }, 9000);
-}
-function stateWords() {
-  const n = P.tracks.filter(k => k.ok).length;
-  return `You are ${B.state === 'focused' ? 'focused on the person' : B.state === 'lost' ? 'looking for someone who just left' : 'awake'}, your happiness is ${pct(M.happy)}, and ${n === 0 ? 'nobody is' : n === 1 ? 'one person is' : n + ' people are'} in view${P.mode === 'practice' ? ' (on this screen a finger stands in for a person)' : ''}.${B.target && B.target.ex ? ` The person looks ${exLabel(B.target.ex)}${away(B.target.ex) ? ' and is looking away from you' : ' and is looking at you'}; you can react to that.` : ''}`;
-}
-async function sayAloud(text, mine) {
-  const words = text.split(/\s+/).length;
-  if (!AI.tts || !K.speak) { M.talkUntil = performance.now() / 1000 + Math.min(8, 0.9 + words * 0.32); return; }
-  try {
-    const opts = { voice: K.speakVoice, rate: K.speakRate };
-    if (mine) opts.language = 'en'; else if (pick('lang') !== 'Auto') opts.language = pick('lang') === 'Hebrew' ? 'he' : 'en';
-    await AI.tts.speak(text, opts);
-  } catch (err) {
-    if (err && err.code === 'not_granted') { AI.tts = null; chatNote.textContent = 'Spoken answers were turned off for this page. Answers still show as text.'; }
-    M.talkUntil = performance.now() / 1000 + Math.min(8, 0.9 + words * 0.32);
-  }
-}
-async function send(text) {
-  text = String(text || '').trim(); if (!text) return;
-  if (!AI.sample) { chatNote.textContent = 'Talking needs Claude, which is only available when this page is open in Claude.'; return; }
-  if (P.mode === 'off') { sound.ready(); goLive('practice'); }
-  if (busy) busy.abort();
-  const ctl = new AbortController(); busy = ctl;
-  try { if (AI.tts) AI.tts.stop(); } catch (err) {}
-  sayInput.value = ''; addMsg('me', text);
-  const now = performance.now() / 1000; M.attendUntil = now + 20; M.thinking = true; showBubble('…', true);
-  const instructions = `${brief()} ${style()}\n${stateWords()}\nYour words are spoken aloud, so use plain sentences: no markdown, lists or emoji. Stay in character, stay kind, and never pretend to be human.\nStart every reply with exactly one mood tag in square brackets, chosen from: [happy] [laugh] [sad] [surprised] [shy] [thinking] [calm] [worried]. Then your words. Example: [happy] Oh, it's you again!`;
-  const msgs = history.slice(-12).concat([{ role: 'user', content: `${instructions}\n\nThe person says: ${text}` }]);
-  history.push({ role: 'user', content: text });
-  let span = null, shown = '';
-  const parse = raw => { const m = /^\s*\[([a-z]+)\]\s*/i.exec(raw); return { tag: m ? m[1].toLowerCase() : null, words: m ? raw.slice(m[0].length) : /^\s*\[/.test(raw) ? '' : raw }; };
-  try {
-    const res = await AI.sample(msgs, { cache: false, modelTier: 'quick', signal: ctl.signal, onText: ({ text: t }) => {
-      const p = parse(t || ''); if (!p.words) return;
-      M.thinking = false; shown = p.words;
-      if (!span) span = addMsg('bot', ''); span.textContent = shown; showBubble(shown, true); chatLog.scrollTop = chatLog.scrollHeight;
-    } });
-    if (busy !== ctl) return;
-    const p = parse(res.text || ''), words = (p.words || shown).trim() || '…', tag = MOODS[p.tag] !== undefined ? p.tag : 'calm';
-    if (!span) span = addMsg('bot', ''); span.textContent = words; showBubble(words);
-    history.push({ role: 'assistant', content: `[${tag}] ${words}` });
-    M.thinking = false; M.emote = tag; M.emoteUntil = performance.now() / 1000 + 2.8; M.attendUntil = performance.now() / 1000 + 20;
-    nudge(MOODS[tag], `Talked with you; Claude tagged the answer "${tag}"`);
-    if (tag === 'laugh' && K.humor > 0.5) note(`Laughed and bounced (Playfulness ${pct(K.humor)}).`);
-    await sayAloud(words);
-  } catch (err) {
-    if (busy !== ctl || (err && err.name === 'AbortError')) return;
-    M.thinking = false; showBubble('');
-    const code = err && err.code;
-    chatNote.textContent = code === 'not_granted' ? 'Talking with Claude was not allowed for this page. Press Send again to be asked once more.'
-      : code === 'rate_limited' ? 'Too many messages in a short time. Wait a minute, then try again.'
-      : 'Claude could not answer just now. Check the connection and try again.';
-    history.pop();
-  } finally { if (busy === ctl) busy = null; }
-}
-$('sayForm').addEventListener('submit', e => { e.preventDefault(); if (M.listening && AI.dict) { autoSend = true; AI.dict.stop().catch(() => {}); return; } send(sayInput.value); });
-micBtn.onclick = () => {
-  if (!AI.dict) return;
-  if (M.listening) { autoSend = true; AI.dict.stop().catch(() => {}); return; }
-  try { if (AI.tts) AI.tts.stop(); } catch (err) {}
-  dictBase = sayInput.value.trim(); autoSend = true;
-  AI.dict.start().catch(err => {
-    M.listening = false; micBtn.setAttribute('aria-pressed', 'false'); micBtn.textContent = 'Speak';
-    if (err && err.code === 'not_granted') { micBtn.hidden = true; chatNote.textContent = 'The microphone was not allowed. You can still type.'; }
-  });
-};
-async function connectAI() {
-  const use = n => (window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null));
-  const [sample, dict, tts] = await Promise.all([use('sample'), use('dictation'), use('tts')]);
-  Object.assign(AI, { sample, dict, tts, checked: true });
-  if (!sample) {
-    chatNote.textContent = `Talking with ${name} uses Claude, so it only works when this page is open in Claude. Everything else on this page still works.`;
-    sayInput.disabled = $('sayBtn').disabled = true; sayInput.placeholder = 'Open in Claude to talk'; return;
-  }
-  chatNote.textContent = (dict ? 'Type, or press Speak and talk. ' : 'Type a message. ') + (tts ? `${name} answers out loud and on screen.` : `${name} answers on screen.`) + ' Messages go to Claude on your account; nothing is saved.';
-  if (!chatLog.children.length) addMsg('bot', `Say hi. I'll answer in my own personality.`);
-  if (dict) {
-    micBtn.hidden = false;
-    dict.onPartial(({ text }) => { sayInput.value = (dictBase ? dictBase + ' ' : '') + text; });
-    dict.onFinal(({ text }) => { dictBase = (dictBase ? dictBase + ' ' : '') + text; sayInput.value = dictBase; });
-    dict.onState(({ state, reason }) => {
-      M.listening = state === 'listening'; micBtn.setAttribute('aria-pressed', String(M.listening)); micBtn.textContent = M.listening ? 'Stop' : 'Speak';
-      if (M.listening) { M.attendUntil = performance.now() / 1000 + 30; if (P.mode === 'off') goLive('practice'); }
-      else if (autoSend && reason !== 'hidden') { autoSend = false; send(sayInput.value); }
-    });
-  }
-  if (tts) tts.onState(({ state }) => { M.talking = state === 'speaking'; });
-}
-$('talkBtn').onclick = () => { openBuilder(); showTab('talk'); };
 
 /* ---------- the loop ---------- */
 let last = performance.now(), tintShown = '', chatNext = 0;
@@ -1660,11 +1450,11 @@ let started = false;
 function start(data) {
   if (started) return; started = true;
   buildControls();
-  if (!(load(location.hash.slice(1)) || load(data && data.code) || load(store.get(KEY)))) sync();
-  drawSaved(); showTab('start'); connectAI();
+  if (!(load(data && data.code) || load(store.get(KEY)))) sync();
+  showTab('start');
   requestAnimationFrame(frame);
 }
-window.companion = { brain: B, senses: P, fingers, code: encode, load, decode, mood: M, rules, brief, style, send };
+window.companion = { brain: B, senses: P, fingers, code: encode, load, decode, mood: M, rules };
 const hot = window.claude && window.claude.hot;
 try { if (hot && hot.snapshot) hot.snapshot(() => ({ code: encode() })); } catch (err) {}
 if (hot && hot.ready) { try { hot.ready(start); } catch (err) {} setTimeout(() => start({}), 1500); } else start((hot && hot.data) || {});
