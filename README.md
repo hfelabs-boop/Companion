@@ -29,6 +29,22 @@ With the camera on, Ollo reads the face it is focused on: smile, open mouth, rai
 
 Video is processed in the browser. Nothing is recorded or sent anywhere.
 
+### Watch with OpSense
+
+[OpSense](https://github.com/hfelabs-boop/Opsense) measures an operator at their workstation and streams what it measures. With **Watch with OpSense**, Ollo uses that stream instead of opening a camera of its own (OpSense already holds the webcam):
+
+- **Looks at the person** where OpSense sees their face, and mirrors their smile, open mouth, raised eyebrows, frown, blinks and head tilt.
+- **Reacts to what OpSense notices**: drowsy eyelids (looks worried and waves), a long eye closure (jumps), a yawn (yawns back), a head nod (startles), high strain from the mouse, keyboard, voice or face indices (slows down and goes quiet for a while), staring at one spot (glances around), someone else coming into view, a new operator signing in (waves hello). Its ears perk up while the person speaks.
+- Every reaction is written in the log of the **Personality** tab, with the reason.
+
+How to connect:
+
+1. On the OpSense computer, before `start.bat`, set a stream key in the Command Prompt: `set OPSENSE_STREAM_KEY=` followed by a passphrase of your choice. OpSense accepts web pages from other sites, such as this one on Vercel, only with this key.
+2. Start OpSense, open Ollo in Chrome or Edge on the **same computer**, press **Watch with OpSense**, leave the address empty (`127.0.0.1:8777`) or type OpSense's address and port, enter the key and press **Connect to OpSense**. Chrome may ask whether this site may reach devices on your local network: allow it.
+3. Without a key: serve this page from the same computer (for example `python -m http.server 8080` in this folder, then open `http://127.0.0.1:8080`). OpSense accepts pages served from this computer.
+
+The address is remembered in this browser; the key is kept only until the tab closes. Ollo only reads: it subscribes to OpSense's `signals`, `events` and `status` topics over `ws://…/api/stream` and sends nothing back but a keep-alive ping. Safari may block an `https` page from reaching `ws://127.0.0.1`; use Chrome or Edge.
+
 ### Run it
 
 Open the site in Chrome or Safari and press **Wake Ollo with the camera**, then allow the camera. Without a camera, **Practice with touch instead** lets a finger stand in for a person.

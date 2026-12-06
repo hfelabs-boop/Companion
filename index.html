@@ -93,6 +93,13 @@ body.building .who h1{font-size:16px;margin:0}
 .live{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .notice{display:flex;gap:12px;align-items:flex-start;max-width:46ch;background:rgba(11,16,25,.86);border:1px solid var(--line);border-left:3px solid var(--state);border-radius:12px;padding:10px 12px;font-size:13px}
 .notice p{margin:0}
+.os-form{display:flex;flex-direction:column;gap:8px;width:100%;background:rgba(11,16,25,.86);border:1px solid var(--line);border-radius:14px;padding:12px}
+.os-form[hidden]{display:none}
+.os-form label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.os-form input{font-size:15px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:inherit}
+.os-state{font-size:12.5px;padding:8px 12px}
+.os-state[data-s="ok"]{border-color:var(--lock)}
+.os-state[data-s="error"]{border-color:#ff6b5e}
 .notice button{flex:none;border:0;background:none;color:var(--muted);padding:0 2px;font-size:13px;text-decoration:underline}
 body.building .dock{display:none}
 @media (min-width:760px){body.building .dock{display:flex;right:var(--side)}}
@@ -105,6 +112,13 @@ body.building .dock{display:none}
       <button class="chip" id="buildBtn" type="button">Build your own companion</button>
       <button class="chip" id="practiceBtn" type="button">Practice with touch</button>
     </div>
+    <button class="chip" id="osBtn" type="button" aria-expanded="false">Watch with OpSense</button>
+    <form class="os-form" id="osForm" hidden>
+      <label>OpSense address<input id="osAddr" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="127.0.0.1:8777"></label>
+      <label>Stream key<input id="osKey" type="password" autocomplete="off" placeholder="the OPSENSE_STREAM_KEY you set"></label>
+      <button class="primary" id="osGo" type="submit">Connect to OpSense</button>
+      <p class="fine">Ollo reads OpSense's live stream on this computer instead of opening a camera. From a website the stream needs the key; a copy of this page served from this computer does not.</p>
+    </form>
     <p class="fine">Video is processed on this device. Nothing is recorded or sent anywhere.</p>
   </div>
   <div class="live" id="livePanel" hidden>
@@ -114,6 +128,7 @@ body.building .dock{display:none}
     <button class="chip" id="switchBtn" type="button" hidden>Switch camera</button>
     <button class="chip" id="viewBtn" type="button" aria-pressed="true" hidden>Camera view</button>
     <button class="chip" id="soundBtn" type="button" aria-pressed="false">Sound</button>
+    <span class="chip os-state" id="osState" hidden></span>
   </div>
 </footer>
 
@@ -1132,7 +1147,13 @@ function think(dt, now) {
       case 'shy': T.blush = 1; T.gazeYaw += 0.35; T.gazePitch -= 0.2; T.lidTop += 0.12; T.smile = Math.max(T.smile, 0.3); break;
       case 'thinking': T.gazeYaw += 0.3; T.gazePitch += 0.3; T.headRoll += 0.1; break;
       case 'worried': T.smile = Math.min(T.smile, -0.25); T.earL = T.earR = 1; T.pupil = 0.9; break;
+      case 'yawn': T.mouthOpen = Math.max(T.mouthOpen, 0.95); T.lidTop = Math.max(T.lidTop, 0.75); T.closedCurve = 0.4; T.earL = T.earR = 1.8; T.headPitch += 0.12; T.scale *= 1.04; break;
+      case 'alarm': T.scale = 1.18; T.pupil = 0.75; T.mouthOpen = Math.max(T.mouthOpen, 0.5); T.earL = T.earR = 0.02; T.lidTop = 0; T.hop = Math.max(T.hop, 0.08); break;
     }
+  }
+  if (awake && now < OS.calmUntil) {                                // OpSense: a strained operator gets a slow, soft companion
+    T.sway *= 0.35; T.hop = 0; T.scale *= 1 + 0.025 * Math.sin(now * 1.1); T.lidTop = Math.max(T.lidTop, 0.28); T.smile = Math.max(T.smile, 0.35);
+    T.earL = T.earR = Math.max(T.earL, 0.9); T.blush = Math.max(T.blush, 0.15);
   }
   if (awake && (M.talking || now < M.talkUntil) && F.mouth !== 'None') T.mouthOpen = 0.18 + 0.5 * Math.abs(Math.sin(now * 12.5 + 2 * Math.sin(now * 4.1)));
   if (Math.abs(T.gazeYaw - prevYaw) > 0.4 && B.state !== 'noticing' && blink.t < 0) blink.next = now;   // people blink on big gaze jumps; so does the companion
@@ -1194,13 +1215,14 @@ function animate(dt, now) {
 let shown = '';
 function hud() {
   const n = P.tracks.filter(k => k.ok).length, count = n + (n === 1 ? ' person' : ' people') + ' in view.';
-  const wait = P.asking ? 'Waiting for permission to use the camera.' : P.loading ? 'Loading the part that finds faces.' : '';
+  const wait = P.asking ? 'Waiting for permission to use the camera.' : P.loading ? 'Loading the part that finds faces.'
+    : P.mode === 'opsense' && !OS.connected ? OS.info : '';
   let headline, sub;
   switch (B.state) {
     case 'asleep': headline = 'Asleep'; sub = wait || `Wake ${name} and it will look for people.`; break;
     case 'waking': headline = 'Waking up'; sub = wait || 'Opening its eyes.'; break;
     case 'searching': headline = B.t < K.bored ? 'Looking for someone' : 'Still looking';
-      sub = wait || (P.mode === 'practice' ? 'Touch and drag. Your finger is the person.' : 'No one in view yet.'); break;
+      sub = wait || (P.mode === 'practice' ? 'Touch and drag. Your finger is the person.' : P.mode === 'opsense' ? 'OpSense sees no face yet.' : 'No one in view yet.'); break;
     case 'noticing': headline = B.msg; sub = count; break;
     case 'focused': headline = B.glance ? 'Glancing at someone else' : B.avert ? 'Feeling shy' : n > 1 ? 'Focused on one person' : 'Focused on you';
       sub = (n > 1 ? count + ' Staying with one of them.' : count) + (B.target && B.target.ex ? ` You look ${exLabel(B.target.ex)}${away(B.target.ex) ? ' and are looking away' : ''}.` : ''); break;
@@ -1227,13 +1249,15 @@ function explain(err) {
 }
 function goLive(mode) {
   P.mode = mode; P.tracks = []; fingers.clear(); demo.until = 0; B.target = null; B.glance = null;
-  P.need = mode === 'camera' ? 3 : 1; P.keep = mode === 'camera' ? 0.5 : 0.12;
-  startPanel.hidden = true; livePanel.hidden = false; camBtn.hidden = mode === 'camera'; hint.hidden = mode !== 'practice';
+  P.need = mode === 'camera' ? 3 : mode === 'opsense' ? 2 : 1; P.keep = mode === 'practice' ? 0.12 : 0.5;
+  startPanel.hidden = true; livePanel.hidden = false; camBtn.hidden = mode !== 'practice'; hint.hidden = mode !== 'practice';
+  $('osState').hidden = mode !== 'opsense';
   if (mode !== 'camera') { $('switchBtn').hidden = true; $('viewBtn').hidden = true; }
   if (B.state === 'asleep') { setState('waking'); sound.wake(); } else if (B.state !== 'waking') setState('searching');
 }
 async function useCamera() {
   sound.ready(); notice.hidden = true; wakeBtn.disabled = camBtn.disabled = true; wakeBtn.textContent = `Waking ${name}…`;
+  osStop();
   try { await openCamera(); goLive('camera'); await loadDetector(); }
   catch (err) { console.warn(err); closeCamera(); goLive('practice'); tell(explain(err)); }
   finally { wakeBtn.disabled = camBtn.disabled = false; rename(); }
@@ -1244,7 +1268,7 @@ $('practiceBtn').onclick = () => {
   tell(`Touch and drag anywhere. ${name} treats your finger as a person. Use two fingers to be two people.`);
 };
 $('sleepBtn').onclick = () => {
-  closeCamera(); P.mode = 'off'; P.tracks = []; fingers.clear(); demo.until = 0; B.target = null; B.glance = null; drawMarks();
+  closeCamera(); osStop(); P.mode = 'off'; P.tracks = []; fingers.clear(); demo.until = 0; B.target = null; B.glance = null; drawMarks();
   livePanel.hidden = true; startPanel.hidden = false; hint.hidden = true; notice.hidden = true;
   sound.sleep(); setState('asleep');
 };
@@ -1418,15 +1442,135 @@ function liveView(now) {
   const ys = [['ySmile', 'smile'], ['yOpen', 'open'], ['yBrows', 'brows'], ['yFrown', 'frown']];
   for (const [id, k] of ys) { $(id).style.width = tex ? pct(tex[k]) : '0%'; $(id + 'V').textContent = tex ? pct(tex[k]) : '–'; }
   $('youNote').textContent = tex ? `You look ${exLabel(tex)}, head tilted ${Math.round(Math.abs(tex.roll) * 57)}°, ${away(tex) ? 'looking away' : 'looking at ' + name}.`
-    : P.mode === 'camera' ? 'Waiting until it is focused on a face.' : 'Needs the camera. In the Claude app the camera is blocked, so open the page on your own site.';
+    : P.mode === 'camera' || P.mode === 'opsense' ? 'Waiting until it is focused on a face.' : 'Needs the camera. In the Claude app the camera is blocked, so open the page on your own site.';
   $('nowHappy').style.width = pct(M.happy); $('nowHappyV').textContent = pct(M.happy);
   $('nowFocus').style.width = pct(B.focus); $('nowFocusV').textContent = pct(B.focus);
   const emo = M.emote && now < M.emoteUntil ? M.emote : null;
-  $('feel').textContent = !awake ? 'Asleep' : emo ? 'Feeling ' + emo : { grin: 'Very happy', smile: 'Happy', neutral: 'Neutral', frown: 'Down' }[mood];
+  $('feel').textContent = !awake ? 'Asleep' : emo ? ({ yawn: 'Yawning', alarm: 'Startled' }[emo] || 'Feeling ' + emo) : { grin: 'Very happy', smile: 'Happy', neutral: 'Neutral', frown: 'Down' }[mood];
   const on = active(now);
   for (const id in ruleEls) ruleEls[id].classList.toggle('on', !!on[id]);
   if (logDirty) { logDirty = false; const ol = $('log'); ol.textContent = ''; (LOG.length ? LOG : ['Nothing has happened yet.']).forEach(t => ol.appendChild(el('li', null, t))); }
 }
+
+/* ---------- OpSense: Ollo watches through OpSense's live stream instead of its own camera ----------
+   OpSense (a separate program on this computer) streams what it measures over a WebSocket (its docs/STREAM.md).
+   Ollo takes the face's place in the picture and its expression to look at and mirror the person, and reacts to
+   OpSense's moments: drowsiness, yawns, head nods, strain, staring, someone else arriving, a new operator. */
+const OS = { ws: null, want: false, connected: false, info: '', retry: 0, timer: 0, sig: null, sigAt: 0, cool: {}, calmUntil: 0,
+  addr: '', key: '', name: '' };
+const OS_KEY = 'companion-opsense', OS_PING_S = 15;
+function osUrl(addr, key) {
+  let a = (addr || '127.0.0.1:8777').trim().replace(/\/+$/, '');
+  if (/^https:\/\//i.test(a)) a = 'wss://' + a.slice(8); else if (/^http:\/\//i.test(a)) a = 'ws://' + a.slice(7);
+  else if (!/^wss?:\/\//i.test(a)) a = 'ws://' + a;
+  if (!/\/api\/stream$/.test(a)) a += '/api/stream';
+  const q = new URLSearchParams({ topics: 'signals,events,status', rate_signals: '10', name: 'companion',
+    modules: 'head,expression,eyes,emotion,voice,face,mouse,keyboard,operator' });
+  if (key) q.set('key', key);
+  return a + '?' + q;
+}
+function osShow(state, text) {
+  OS.info = text; const e = $('osState'); e.dataset.s = state; e.textContent = text; shown = '';
+}
+function osStop() {
+  OS.want = false; clearTimeout(OS.timer);
+  if (OS.ws) { const w = OS.ws; OS.ws = null; try { w.close(1000); } catch (err) {} }
+  OS.connected = false; OS.sig = null; M.listening = false; OS.calmUntil = 0;
+}
+function osConnect() {
+  clearTimeout(OS.timer);
+  if (OS.ws) { const w = OS.ws; OS.ws = null; try { w.close(1000); } catch (err) {} }
+  OS.want = true; OS.connected = false;
+  let ws;
+  try { ws = new WebSocket(osUrl(OS.addr, OS.key)); } catch (err) { OS.want = false; osShow('error', 'That OpSense address is not valid.'); return; }
+  OS.ws = ws; osShow('wait', 'Connecting to OpSense…');
+  ws.onmessage = e => { if (OS.ws === ws) { let m; try { m = JSON.parse(e.data); } catch (err) { return; } osMessage(m); } };
+  ws.onclose = e => {
+    if (OS.ws !== ws) return;
+    OS.ws = null; const was = OS.connected; OS.connected = false; OS.sig = null; M.listening = false;
+    if (e.code === 4401) { OS.want = false; osShow('error', 'OpSense refused the stream key. Check the key and connect again.'); tell(OS.info); return; }
+    if (e.code === 4400) { OS.want = false; osShow('error', 'OpSense did not accept the request (' + (e.reason || 'parameters') + ').'); return; }
+    if (!OS.want) return;
+    const d = Math.min(10, 1 + 2 * OS.retry++);
+    osShow('wait', was ? `Lost OpSense. Trying again in ${d} s…`
+      : `Cannot reach OpSense at ${OS.addr || '127.0.0.1:8777'}. Is it running${location.protocol === 'https:' && !OS.key ? ', and is a stream key set' : ''}? Trying again in ${d} s…`);
+    OS.timer = setTimeout(() => { if (OS.want) osConnect(); }, d * 1000);
+  };
+}
+function osMessage(m) {
+  const now = performance.now() / 1000, d = m.data || {};
+  switch (m.topic) {
+    case 'hello': OS.connected = true; OS.retry = 0; osShow('ok', 'Watching through OpSense'); note('Connected to OpSense: watching through its camera.'); break;
+    case 'error': osShow('error', 'OpSense: ' + (d.error || 'error')); break;
+    case 'status':
+      if (OS.connected) osShow('ok', d.camera && d.camera !== 'ok' ? 'OpSense is connected, but its camera is not working' : d.face === false ? 'Watching through OpSense: no face' : 'Watching through OpSense');
+      break;
+    case 'signals': OS.sig = d; OS.sigAt = now; M.listening = !!(d.voice && d.voice.speaking); break;
+    case 'events': osEvent(d, now); break;
+  }
+}
+/* OpSense's head place and expression -> the same kind of detection the camera gives */
+function osDets(now) {
+  const s = OS.sig, h = s && s.head;
+  if (!h || !h.tracked || h.x == null || h.size == null || now - OS.sigAt > 1.2) return [];
+  const asp = h.aspect || 4 / 3, LONG = 0.62, tx = asp >= 1 ? LONG : LONG * asp, ty = asp >= 1 ? LONG / asp : LONG;
+  const fh = h.size * asp * 1.3, ye = h.y - 0.12 * fh;                      // the eyes sit a little above the box centre
+  const dist = clamp(0.15 / (h.size * 2 * tx), 0.18, 6);
+  const e = s.expression || {};
+  const ex = e.smile == null ? null : { smile: e.smile, open: e.jaw_open || 0, brows: e.brows_up || 0, frown: e.frown || 0, blink: e.eyes_closed || 0,
+    roll: (h.roll || 0) * Math.PI / 180, turn: -Math.sin((h.yaw || 0) * Math.PI / 180) * 1.2 };
+  return [{ x: h.x, y: ye, w: h.size, h: fh, dist, offs: null, ex,
+    yaw: Math.atan((h.x - 0.5) * 2 * tx) * 1.25, pitch: (Math.atan((0.5 - ye) * 2 * ty) + Math.atan(0.075 / dist)) * 1.15 }];
+}
+function osEmote(kind, secs, now) { M.emote = kind; M.emoteUntil = now + secs; }
+function osWave(now) { if (K.wave && G.arms && !calm && now - wave.t0 > 4) { wave.t0 = now; wave.side = 1; } }
+function osEvent(d, now) {
+  const ev = d.event, cool = (k, s) => { if (now < (OS.cool[k] || 0)) return false; OS.cool[k] = now + s; return true; };
+  if (B.state === 'asleep') return;
+  switch (ev) {
+    case 'drowsiness': {
+      const lv = d.level, pc = d.perclos != null ? ` (eyes closed ${Math.round(d.perclos * 100)}% of the last minute)` : '';
+      if (lv === 'microsleep') { osEmote('alarm', 3, now); osWave(now); sound.wake(); M.attendUntil = now + 8; note('OpSense: a long eye closure. Ollo jumped and waved to wake you.'); }
+      else if (lv === 'drowsy') { osEmote('worried', 5, now); osWave(now); sound.wake(); note('OpSense: you look drowsy' + pc + '. Ollo looks worried and waves.'); }
+      else if (lv === 'caution') { osEmote('worried', 3, now); note('OpSense: your eyes are closing more often' + pc + '. Ollo looks a little concerned.'); }
+      else if (lv === 'alert' && d.previous && d.previous !== 'alert') { osEmote('happy', 3, now); nudge(0.06, 'OpSense: you are alert again'); }
+      break;
+    }
+    case 'yawn': if (cool('yawn', 8)) { osEmote('yawn', 2.6, now); note('OpSense: you yawned. Ollo yawned too (yawns are catching).'); } break;
+    case 'head_nod': if (cool('nod', 4)) { osEmote('alarm', 2, now); osWave(now); sound.wake(); note('OpSense: your head dropped and snapped back up. Ollo startled.'); } break;
+    case 'index_high': {
+      const which = { 'mouse.tension': 'tension in your mouse use', 'keyboard.tension': 'tension in your typing', 'voice.arousal': 'arousal in your voice',
+        'face.mental_effort': 'mental effort in your face', 'eyes.fatigue_index': 'eyelid fatigue', 'mouse.confusion': 'confusion in your mouse use',
+        'keyboard.confusion': 'confusion in your typing', 'mouse.hesitation': 'hesitation with the mouse', 'keyboard.hesitation': 'hesitation in your typing' }[d.index] || d.index;
+      OS.calmUntil = now + 30; if (cool('high:' + d.index, 20)) note(`OpSense: ${which} is high (${Math.round(d.value)}). Ollo slows down and stays quiet.`);
+      break;
+    }
+    case 'index_normal': if (OS.calmUntil > now) OS.calmUntil = now + 3; break;
+    case 'tunnelling': if (d.state === 'start' && cool('tunnel', 30)) { osEmote('thinking', 2.5, now); note('OpSense: your eyes stayed on one spot' + (d.where ? ' (' + d.where + ')' : '') + ' for a while. Ollo glanced around.'); } break;
+    case 'person_in_view': if (cool('person', 15)) { osEmote('surprised', 1.5, now); sound.hello(); note('OpSense: someone else is in view. Ollo noticed.'); } break;
+    case 'operator':
+      if (d.name && d.name !== OS.name) { osEmote('happy', 3, now); osWave(now); sound.hello(); note(`OpSense signed in ${d.name}. Ollo said hello.`); }
+      OS.name = d.name || ''; break;
+    case 'recording': note(d.state === 'start' ? 'OpSense started recording.' : 'OpSense stopped recording.'); break;
+  }
+}
+let osPing = 0;
+function osTick(now) {
+  if (OS.ws && OS.connected && now > osPing) { osPing = now + OS_PING_S; try { OS.ws.send(JSON.stringify({ ping: Math.round(now) })); } catch (err) {} }
+}
+(function osInit() {
+  let saved = {}; try { saved = JSON.parse(store.get(OS_KEY) || '{}'); } catch (err) {}
+  let key = ''; try { key = sessionStorage.getItem(OS_KEY + '-key') || ''; } catch (err) {}
+  $('osAddr').value = saved.addr || ''; $('osKey').value = key;
+  $('osBtn').onclick = () => { const f = $('osForm'); f.hidden = !f.hidden; $('osBtn').setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) $('osAddr').focus(); };
+  $('osForm').onsubmit = e => {
+    e.preventDefault(); sound.ready(); notice.hidden = true;
+    OS.addr = $('osAddr').value.trim(); OS.key = $('osKey').value.trim();
+    store.set(OS_KEY, JSON.stringify({ addr: OS.addr }));                 // the address is remembered; the key only for this tab
+    try { if (OS.key) sessionStorage.setItem(OS_KEY + '-key', OS.key); else sessionStorage.removeItem(OS_KEY + '-key'); } catch (err) {}
+    closeCamera(); goLive('opsense'); osConnect();
+  };
+})();
 
 /* ---------- the loop ---------- */
 let last = performance.now(), tintShown = '', chatNext = 0;
@@ -1437,6 +1581,7 @@ function frame(ms) {
   camera.position.set(0, view.ty, view.d); camera.lookAt(0, view.ty, 0); camera.updateMatrixWorld();
   pitch0 = Math.atan2(view.ty - G.headY, view.d);     // looking "at you" means looking at the virtual camera
   if (P.mode === 'camera') pump(ms, now);
+  else if (P.mode === 'opsense') { ingest(osDets(now), now); osTick(now); }
   else if (P.mode === 'practice') { ingest(fingerDets().concat(demoDets(now)), now); drawMarks(); }
   think(dt, now); animate(dt, now);
   renderer.render(scene, camera);
@@ -1454,7 +1599,7 @@ function start(data) {
   showTab('start');
   requestAnimationFrame(frame);
 }
-window.companion = { brain: B, senses: P, fingers, code: encode, load, decode, mood: M, rules };
+window.companion = { brain: B, senses: P, fingers, code: encode, load, decode, mood: M, rules, opsense: OS };
 const hot = window.claude && window.claude.hot;
 try { if (hot && hot.snapshot) hot.snapshot(() => ({ code: encode() })); } catch (err) {}
 if (hot && hot.ready) { try { hot.ready(start); } catch (err) {} setTimeout(() => start({}), 1500); } else start((hot && hot.data) || {});
