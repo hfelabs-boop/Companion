@@ -93,6 +93,21 @@ body.building .who h1{font-size:16px;margin:0}
 .live{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .notice{display:flex;gap:12px;align-items:flex-start;max-width:46ch;background:rgba(11,16,25,.86);border:1px solid var(--line);border-left:3px solid var(--state);border-radius:12px;padding:10px 12px;font-size:13px}
 .notice p{margin:0}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto}
+.chat:empty::before{content:"Nothing said yet.";color:var(--muted);font-size:13px}
+.msg{max-width:86%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:rgba(255,255,255,.1)}
+.msg.bot{align-self:flex-start;border:1px solid var(--line)}
+.msg small{display:block;font-size:11px;color:var(--lock);margin-bottom:2px}
+.say{display:flex;gap:8px;margin:0;width:min(100%,460px)}
+.say[hidden]{display:none}
+.say input{flex:1;min-width:0;font-size:16px;background:rgba(11,16,25,.8);border:1px solid var(--line);border-radius:999px;padding:9px 14px}
+.say .chip{padding:9px 14px}
+.bubble{max-width:min(100%,460px);max-height:32vh;overflow:auto;margin:0;padding:10px 14px;border-radius:16px;background:rgba(12,18,30,.9);border:1px solid var(--line);font-size:15px;line-height:1.4}
+.bubble[data-who="me"]{color:var(--muted);font-style:italic}
+.mem{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.mem li{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.brief{font-size:12.5px;color:var(--muted);white-space:pre-line;margin:8px 0 0}
 .os-form{display:flex;flex-direction:column;gap:8px;width:100%;background:rgba(11,16,25,.86);border:1px solid var(--line);border-radius:14px;padding:12px}
 .os-form[hidden]{display:none}
 .os-form label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
@@ -105,9 +120,11 @@ body.building .dock{display:none}
 @media (min-width:760px){body.building .dock{display:flex;right:var(--side)}}
 </style>
 <footer class="dock">
+  <p class="bubble" id="bubble" dir="auto" aria-live="polite" hidden></p>
   <div class="notice" id="notice" hidden><p id="noticeText"></p><button id="noticeClose" type="button">Close</button></div>
   <div class="start" id="startPanel">
-    <button class="primary" id="wakeBtn" type="button">Wake Ollo with the camera</button>
+    <button class="primary" id="liveBtn" type="button">Talk live with Ollo</button>
+    <button class="chip" id="wakeBtn" type="button">Just watch, no talking</button>
     <div class="pair">
       <button class="chip" id="buildBtn" type="button">Build your own companion</button>
       <button class="chip" id="practiceBtn" type="button">Practice with touch</button>
@@ -119,9 +136,19 @@ body.building .dock{display:none}
       <button class="primary" id="osGo" type="submit">Connect to OpSense</button>
       <p class="fine">Ollo reads OpSense's live stream on this computer instead of opening a camera. From a website the stream needs the key; a copy of this page served from this computer does not.</p>
     </form>
-    <p class="fine">Video is processed on this device. Nothing is recorded or sent anywhere.</p>
+    <p class="fine">Video stays on this device. When you talk with Ollo, your words go to Claude.</p>
   </div>
+  <form class="os-form" id="passForm" style="max-width:340px" hidden>
+    <label>Passcode for Ollo's brain<input id="passInput" type="password" autocomplete="off" placeholder="the OLLO_PASSCODE you set in Vercel"></label>
+    <button class="primary" type="submit">Start talking</button>
+  </form>
+  <form class="say" id="sayForm" hidden>
+    <button class="chip" id="micBtn" type="button" aria-pressed="false">Speak</button>
+    <input id="sayInput" type="text" dir="auto" autocomplete="off" placeholder="Or type here" aria-label="Message">
+    <button class="chip solid" type="submit">Send</button>
+  </form>
   <div class="live" id="livePanel" hidden>
+    <button class="chip" id="talkBtn" type="button" aria-pressed="false">Talk with Ollo</button>
     <button class="chip" id="sleepBtn" type="button">Put Ollo to sleep</button>
     <button class="chip" id="buildBtn2" type="button">Build</button>
     <button class="chip" id="camBtn" type="button" hidden>Use the camera</button>
@@ -199,7 +226,7 @@ body.building .dock{display:none}
         <span>Eyebrows up</span><b><i id="yBrows"></i></b><span class="v" id="yBrowsV">–</span>
         <span>Frown</span><b><i id="yFrown"></i></b><span class="v" id="yFrownV">–</span>
       </div>
-      <p class="note" id="youNote">Needs the camera. In the Claude app the camera is blocked, so open the page on your own site.</p>
+      <p class="note" id="youNote">Needs the camera. The Claude phone app blocks it, so open the page in a browser such as Chrome.</p>
       <p class="feel" id="feel">Asleep</p>
       <ol class="log" id="log"><li>Nothing has happened yet.</li></ol>
     </div>
@@ -215,6 +242,18 @@ body.building .dock{display:none}
       <span class="lab">Try the sounds</span>
       <div class="opts"><button class="opt" id="voiceSound" type="button" aria-pressed="false">Turn sound on</button><button class="opt" id="voiceTry" type="button">Play hello</button></div>
     </div>
+    <div class="row" data-tab="talk">
+      <span class="lab">Conversation</span>
+      <div class="chat" id="chatLog"></div>
+      <p class="note" id="talkNote">Press Talk to start.</p>
+    </div>
+    <div data-tab="talk" id="slot-talk"></div>
+    <div class="row" data-tab="talk">
+      <span class="lab">What it remembers on this device</span>
+      <ul class="mem" id="memList"></ul>
+      <button class="opt" id="forgetBtn" type="button">Forget everything</button>
+    </div>
+    <details class="row" data-tab="talk"><summary>What Claude is told</summary><p class="brief" id="brief" dir="auto"></p></details>
   </div>
 </section>
 
@@ -296,8 +335,8 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
   sl('warmth', 'mind', 'Friendliness', 'Reserved', 'Affectionate', 0.5, { demo: 'focus' }),
   sl('shy', 'mind', 'Shyness', 'Bold', 'Shy', 0.06, { demo: 'focus' }),
   sl('sensitive', 'mind', 'Sensitivity', 'Steady', 'Sensitive', 0.5),
-  sl('humor', 'hidden', 'Playfulness', 'Serious', 'Silly', 0.5),
-  sl('caring', 'hidden', 'Caring', 'Matter-of-fact', 'Very caring', 0.5),
+  sl('humor', 'mind', 'Playfulness', 'Serious', 'Silly', 0.5),
+  sl('caring', 'mind', 'Caring', 'Matter-of-fact', 'Very caring', 0.5),
   sl('curiosity', 'mind', 'Curiosity', 'Lazy', 'Restless', 0.5, { demo: 'search' }),
   sl('patience', 'mind', 'Patience when nobody is around', 'Bored fast', 'Never bored', 0.5),
   sl('warmup', 'mind', 'Warming up to someone', 'Instant', 'Slow', 0.47, { demo: 'focus' }),
@@ -308,13 +347,16 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
   sl('mirror', 'mind', 'Copies your expressions', 'Not at all', 'Like a mirror', 0.6),
   sl('catchMood', 'mind', 'Catches your mood', 'Not at all', 'Strongly', 0.6),
 
-  sl('replyLen', 'hidden', 'Answer length', 'A few words', 'A few sentences', 0.3),
-  sl('formal', 'hidden', 'Tone', 'Casual', 'Formal', 0.3),
-  sl('questions', 'hidden', 'Asks you questions', 'Rarely', 'Often', 0.4),
-  ch('lang', 'hidden', 'Language', ['Auto', 'English', 'Hebrew'], 'Auto'),
-  ch('speakOn', 'hidden', 'Speaks its answers aloud', ['On', 'Off'], 'On'),
-  ch('speakVoice', 'hidden', 'Speaking voice', ['Buttery', 'Airy', 'Glassy', 'Rounded'], 'Buttery', { demo: 'speak' }),
-  sl('talkRate', 'hidden', 'Speaking speed', 'Slow', 'Fast', 0.5, { demo: 'speak' }),
+  hd('talk', 'How it talks'),
+  sl('initiative', 'talk', 'Speaks up by itself', 'Only answers', 'Often', 0.45),
+  ch('memoryOn', 'talk', 'Remembers between visits', ['On', 'Off'], 'On'),
+  sl('replyLen', 'talk', 'Answer length', 'A few words', 'A few sentences', 0.3),
+  sl('formal', 'talk', 'Tone', 'Casual', 'Formal', 0.3),
+  sl('questions', 'talk', 'Asks you questions', 'Rarely', 'Often', 0.4),
+  ch('lang', 'talk', 'Language', ['Auto', 'English', 'Hebrew'], 'Auto'),
+  ch('speakOn', 'talk', 'Speaks its answers aloud', ['On', 'Off'], 'On'),
+  ch('speakVoice', 'talk', 'Speaking voice', ['Buttery', 'Airy', 'Glassy', 'Rounded'], 'Buttery'),
+  sl('talkRate', 'talk', 'Speaking speed', 'Slow', 'Fast', 0.5),
   hd('moves', 'Little sounds'),
   ch('voice', 'moves', 'Sound type', ['Chirp', 'Bubble', 'Robot'], 'Chirp', { demo: 'sound' }),
   sl('pitch', 'moves', 'Sound pitch', 'Low', 'High', 0.5, { demo: 'sound' }),
@@ -323,8 +365,8 @@ const SCHEMA = [   // order here is only the order on screen; CODE below fixes t
 const CODE = ['shell', 'trim', 'finish', 'headSize', 'headShape', 'neck', 'bodySize', 'bodyShape', 'ears', 'earLen', 'arms', 'chest',
   'eyeShape', 'eyeSize', 'eyeGap', 'pupil', 'pupilSize', 'mouth', 'cheeks', 'lids', 'screen', 'screenRound', 'tint', 'colSeek', 'colLock', 'colLost',
   'energy', 'speed', 'follow', 'tilt', 'blink', 'curiosity', 'patience', 'warmup', 'loyal', 'missing', 'warmth', 'shy', 'space', 'wave', 'voice', 'pitch', 'chatty',
-  'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate', 'mirror', 'catchMood', 'style', 'pattern', 'faceDeco'];   // add new settings at the end only
-const TABS = [['start', 'Start'], ['body', 'Body'], ['face', 'Face'], ['moves', 'Moves'], ['mind', 'Personality']];
+  'cheer', 'sensitive', 'humor', 'caring', 'questions', 'replyLen', 'formal', 'lang', 'speakOn', 'speakVoice', 'talkRate', 'mirror', 'catchMood', 'style', 'pattern', 'faceDeco', 'initiative', 'memoryOn'];   // add new settings at the end only
+const TABS = [['start', 'Start'], ['body', 'Body'], ['face', 'Face'], ['moves', 'Moves'], ['mind', 'Personality'], ['talk', 'Talk']];
 const BY = {};
 SCHEMA.forEach(it => { if (it.type !== 'head') BY[it.key] = it; });
 const PARAMS = CODE.map(k => BY[k]);
@@ -881,8 +923,9 @@ function drawMarks() {
 }
 
 /* ---------- the camera and the face finder ---------- */
-const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const HERE = !!window.claude;   // inside Claude outside downloads are blocked, so the files ship with the page
+const MP = HERE ? new URL('vision', document.baseURI).href : 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const FACE_MODEL = HERE ? MP + '/face_landmarker.bin' : 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
 async function loadDetector() {
   if (P.detector) return;
@@ -1134,7 +1177,8 @@ function think(dt, now) {
   if (B.state !== 'focused' && B.state !== 'noticing' && B.state !== 'lost') B.focus = Math.max(0, B.focus - dt * 1.5);
   /* conversation: thinking, short emotions from Claude's mood tag, and a moving mouth while it talks */
   const awake = B.state !== 'asleep' && B.state !== 'waking';
-  if (awake && (M.thinking || M.listening)) {
+  const hears = LV.state === 'listening' && now - LV.hearing < 1.2;
+  if (awake && (M.thinking || M.listening || hears)) {
     if (M.thinking) { T.gazeYaw += 0.32; T.gazePitch += 0.3; T.headRoll += 0.08; T.smile = Math.min(T.smile, 0.1); }
     else { T.earL = T.earR = 0.05; T.earFL = T.earFR = 0.4; T.pupil = 1.15; }
   }
@@ -1151,6 +1195,7 @@ function think(dt, now) {
       case 'alarm': T.scale = 1.18; T.pupil = 0.75; T.mouthOpen = Math.max(T.mouthOpen, 0.5); T.earL = T.earR = 0.02; T.lidTop = 0; T.hop = Math.max(T.hop, 0.08); break;
     }
   }
+  if (awake) bodyAct(T, now);
   if (awake && now < OS.calmUntil) {                                // OpSense: a strained operator gets a slow, soft companion
     T.sway *= 0.35; T.hop = 0; T.scale *= 1 + 0.025 * Math.sin(now * 1.1); T.lidTop = Math.max(T.lidTop, 0.28); T.smile = Math.max(T.smile, 0.35);
     T.earL = T.earR = Math.max(T.earL, 0.9); T.blush = Math.max(T.blush, 0.15);
@@ -1228,6 +1273,11 @@ function hud() {
       sub = (n > 1 ? count + ' Staying with one of them.' : count) + (B.target && B.target.ex ? ` You look ${exLabel(B.target.ex)}${away(B.target.ex) ? ' and are looking away' : ''}.` : ''); break;
     default: headline = 'Where did you go?'; sub = 'Lost sight of you. Checking where you went.';
   }
+  if (LV.on && B.state !== 'asleep' && B.state !== 'waking') {
+    if (LV.state === 'thinking') { headline = 'Thinking'; sub = 'Working out what to say.'; }
+    else if (LV.state === 'speaking') { headline = 'Talking'; sub = 'Press Interrupt to cut in.'; }
+    else if (LV.state === 'listening') { headline = 'Listening'; sub = 'Just talk. A short pause ends your turn.'; }
+  }
   const pct = Math.round(B.focus * 100), key = headline + '|' + sub + '|' + pct;
   if (key === shown) return; shown = key;
   stateText.textContent = headline; subText.textContent = sub; meterFill.style.width = pct + '%'; meterNum.textContent = pct + '%';
@@ -1235,14 +1285,14 @@ function hud() {
 
 /* ---------- waking, sleeping, camera ---------- */
 function rename() {
-  $('nameText').textContent = name; wakeBtn.textContent = `Wake ${name} with the camera`; $('sleepBtn').textContent = `Put ${name} to sleep`;
+  $('nameText').textContent = name; wakeBtn.textContent = `Just watch, no talking`; $('liveBtn').textContent = `Talk live with ${name}`; if (!LV.on) $('talkBtn').textContent = `Talk with ${name}`; $('sleepBtn').textContent = `Put ${name} to sleep`;
   $('seesCap').textContent = `What ${name} sees`; stage.setAttribute('aria-label', `${name}, a small companion bot that looks at the people it sees`); shown = '';
 }
 function explain(err) {
   const nm = err && err.name;
   const why = nm === 'NotFoundError' || nm === 'OverconstrainedError' ? 'No camera was found on this device.'
     : nm === 'NotAllowedError' || nm === 'SecurityError' || nm === 'NoCameraApi'
-      ? 'The camera is not available here. Inside the Claude app that is expected: its viewer blocks cameras. To use the camera, open this page in a browser such as Chrome.'
+      ? 'The camera is not available here. If you just allowed it, press the button again. The Claude phone app blocks cameras: open this page in a browser such as Chrome.'
       : nm === 'NotReadableError' ? 'The camera is busy in another app. Close that app and try again.'
         : 'The part that finds faces could not load. Check the internet connection and try again.';
   return why + ` For now, touch and drag: ${name} treats your finger as a person.`;
@@ -1268,7 +1318,7 @@ $('practiceBtn').onclick = () => {
   tell(`Touch and drag anywhere. ${name} treats your finger as a person. Use two fingers to be two people.`);
 };
 $('sleepBtn').onclick = () => {
-  closeCamera(); osStop(); P.mode = 'off'; P.tracks = []; fingers.clear(); demo.until = 0; B.target = null; B.glance = null; drawMarks();
+  endLive(); closeCamera(); osStop(); P.mode = 'off'; P.tracks = []; fingers.clear(); demo.until = 0; B.target = null; B.glance = null; drawMarks();
   livePanel.hidden = true; startPanel.hidden = false; hint.hidden = true; notice.hidden = true;
   sound.sleep(); setState('asleep');
 };
@@ -1364,7 +1414,7 @@ $('buildBtn').onclick = openBuilder; $('buildBtn2').onclick = openBuilder; $('do
 
 nameInput.addEventListener('input', () => { name = cleanName(nameInput.value) || 'Companion'; rename(); persist(); drawRules(); });
 $('randomBtn').onclick = () => {
-  const keep = { lang: cfg.lang, speakOn: cfg.speakOn };
+  const keep = { lang: cfg.lang, speakOn: cfg.speakOn, memoryOn: cfg.memoryOn };
   PARAMS.forEach(it => { cfg[it.key] = it.type === 'slider' ? Math.round(rand(it.r ? it.r[0] : 0, it.r ? it.r[1] : 1) * STEPS) : Math.floor(Math.random() * it.opts.length); });
   Object.assign(cfg, keep);
   while (cfg.colLock === cfg.colSeek) cfg.colLock = Math.floor(Math.random() * GLOW.length);
@@ -1393,6 +1443,7 @@ function rules() {
     ['mirror', K.mirror > 0.02 ? `Copies your face at ${pct(K.mirror)}: its mouth moves ${pct(0.75 * K.mirror)} of the way toward your smile or frown, it opens its mouth when you open yours, widens its eyes when you raise your eyebrows, tilts its head when you tilt yours, and blinks back ${pct(K.mirror)} of the time.` : 'Does not copy your expressions.'],
     ['catch', K.catch > 0.02 ? `Catches your mood: while you smile, happiness rises up to ${Math.round(18 * K.catch)} points a second; while you frown, it falls up to ${Math.round(15 * K.catch)} points a second.` : 'Your expression does not change its mood.'],
     ['away', 'When you turn your head away, it looks where you are looking, and its attention grows 5 times slower.'],
+    ['talk', `In a live talk it answers in up to ${K.words} words, a pause of about a second ends your turn, and ${val('initiative') > 0.04 ? `it speaks up after ${Math.round(lerp(75, 12, val('initiative')))} seconds of silence, twice at most` : 'it never speaks first after the greeting'}. Each answer carries a feeling that shows on its face.`],
   ];
 }
 function active(now) {
@@ -1401,12 +1452,13 @@ function active(now) {
     lost: B.state === 'lost', blush: look.blush > 0.25, avert: !!B.avert, lean: B.state === 'focused' && near, switch: !!B.rival,
     bored: B.state === 'searching' && B.t > K.bored, wave: now - wave.t0 < 1.5, 
     mirror: !!ex && K.mirror > 0.02 && (ex.smile > 0.4 || ex.frown > 0.35 || ex.open > 0.25 || ex.brows > 0.3 || Math.abs(ex.roll) > 0.2),
-    catch: !!ex && K.catch > 0.02 && (ex.smile > 0.3 || ex.frown > 0.3), away: away(ex) };
+    catch: !!ex && K.catch > 0.02 && (ex.smile > 0.3 || ex.frown > 0.3), away: away(ex) , talk: LV.on && LV.state !== 'off' };
 }
 const ruleEls = {};
 function drawRules() {
   const list = $('rules');
   for (const [id, text] of rules()) { if (!ruleEls[id]) { ruleEls[id] = el('li'); list.appendChild(ruleEls[id]); } ruleEls[id].textContent = text; }
+  $('brief').textContent = systemText();
 }
 let lastFace = '', faceSeen = {}, lastMood = '', lastBlush = false, lastBored = false, lastDraw = 0;
 function liveView(now) {
@@ -1442,7 +1494,7 @@ function liveView(now) {
   const ys = [['ySmile', 'smile'], ['yOpen', 'open'], ['yBrows', 'brows'], ['yFrown', 'frown']];
   for (const [id, k] of ys) { $(id).style.width = tex ? pct(tex[k]) : '0%'; $(id + 'V').textContent = tex ? pct(tex[k]) : '–'; }
   $('youNote').textContent = tex ? `You look ${exLabel(tex)}, head tilted ${Math.round(Math.abs(tex.roll) * 57)}°, ${away(tex) ? 'looking away' : 'looking at ' + name}.`
-    : P.mode === 'camera' || P.mode === 'opsense' ? 'Waiting until it is focused on a face.' : 'Needs the camera. In the Claude app the camera is blocked, so open the page on your own site.';
+    : P.mode === 'camera' || P.mode === 'opsense' ? 'Waiting until it is focused on a face.' : 'Needs the camera. The Claude phone app blocks it, so open the page in a browser such as Chrome.';
   $('nowHappy').style.width = pct(M.happy); $('nowHappyV').textContent = pct(M.happy);
   $('nowFocus').style.width = pct(B.focus); $('nowFocusV').textContent = pct(B.focus);
   const emo = M.emote && now < M.emoteUntil ? M.emote : null;
@@ -1572,6 +1624,273 @@ function osTick(now) {
   };
 })();
 
+/* ---------- the brain: live conversation with Claude ----------
+   One loop: listen -> think -> speak -> listen. Claude's words are spoken sentence by sentence as they arrive.
+   Inside Claude the page uses the viewer's own account; on its own site it asks /api/brain, which holds the key. */
+const LV = { on: false, state: 'off', brain: '', brainNote: '', sample: null, tts: null, dict: null, mic: '', rec: null, heard: '', interim: '', silence: 0, hearing: 0, fails: 0,
+  ctl: null, turn: 0, pending: 0, done: true, quietAt: 0, nudges: 0, seenAt: 0, goneAt: 0, greeted: false, hist: [], dictBase: '', ready: null };
+const MEM_KEY = 'companion-memory', PASS_KEY = 'companion-passcode';
+const FEEL = { happy: 0.12, laugh: 0.18, sad: -0.2, surprised: 0.04, shy: 0.05, thinking: 0, calm: 0, worried: -0.1 };
+const ACTS = { nod: 1.3, 'shake head': 1.3, wave: 1.5, 'look left': 1.6, 'look right': 1.6, 'look up': 1.6, 'look down': 1.6, 'tilt head': 2.2, bounce: 1.4 };
+const chatLog = $('chatLog'), sayInput = $('sayInput'), bubble = $('bubble'), micBtn = $('micBtn'), talkBtn = $('talkBtn'), secs = () => performance.now() / 1000;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition, phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+let memory = []; try { const a = JSON.parse(store.get(MEM_KEY) || '[]'); if (Array.isArray(a)) memory = a.filter(x => typeof x === 'string').slice(0, 20); } catch (err) {}
+let passcode = ''; try { passcode = sessionStorage.getItem(PASS_KEY) || ''; } catch (err) {}
+
+/* what Claude is told */
+function brief() {
+  const t = [`You are ${name}, a small robot companion on a screen, talking out loud with the person in front of you. You have a face, ears${G.arms ? ', arms' : ''} and feelings that show. ${G.style === 'Classic' ? '' : `Your body style is "${G.style}". `}Your mind is Claude, an AI made by Anthropic; say so plainly if someone sincerely asks, and never claim to be human.`,
+    word3(val('cheer'), 'Your mood is low-key and a little gloomy.', 'Your mood is even.', 'You are sunny and upbeat.'),
+    word3(K.warm, 'You are reserved.', 'You are friendly.', 'You are warm and affectionate, as a friendly pet robot would be, never romantic.'),
+    word3(K.shy, 'You are bold and direct.', 'You are a little shy.', 'You are very shy and get flustered.'),
+    word3(K.humor, 'You are serious and do not joke.', 'You make the odd light joke.', 'You are playful and silly.'),
+    word3(val('caring'), 'You are matter-of-fact about feelings.', 'You notice how people feel.', 'You care a lot about how people feel.'),
+    word3(val('curiosity'), 'You are not very curious.', 'You are curious.', 'You are curious about everything.')];
+  return t.join(' ');
+}
+function style() {
+  const lang = pick('lang');
+  return [`Answer in at most ${K.words} words.`, word3(val('formal'), 'Talk casually.', 'Talk naturally.', 'Talk politely and formally.'),
+    word3(val('questions'), 'Rarely ask questions.', 'Sometimes ask a question back.', 'Often ask a curious question back.'),
+    lang === 'Auto' ? 'Reply in the language the person speaks.' : `Always reply in ${lang}.`].join(' ');
+}
+const RULES = `This is live speech. Your words are read aloud, so write plain spoken sentences: no lists, markdown or emoji. The person's words come from speech recognition and may contain mistakes; guess the sensible meaning, or ask.
+Control your body with tags in square brackets. Start every reply with one feeling: [happy] [laugh] [sad] [surprised] [shy] [thinking] [calm] [worried]. Where it fits, add a movement: [nod] [shake head] [wave] [look left] [look right] [look up] [look down] [tilt head] [bounce]. Use no other tags for movement.
+Messages in (round brackets) tell you about an event; they are not the person's words. React to them briefly and naturally.
+What you know about the person's face is a rough camera guess. Never diagnose anyone or state how they feel as fact. If someone sounds in distress or danger, be kind, drop the jokes, and encourage them to reach a person they trust or local emergency help.`;
+const memRule = () => pick('memoryOn') === 'On'
+  ? `If you learn an ordinary fact worth keeping, such as a name or an interest, add [remember: short fact] once at the end. Never store health, money, passwords, security or work secrets.\n${memory.length ? 'Notes from earlier talks on this device, possibly about a different person, so check who you are talking to before using them: ' + memory.join('; ') + '.' : 'You have no notes from earlier talks.'}`
+  : 'You do not keep notes between visits.';
+const systemText = () => `${brief()} ${style()}\n${RULES}\n${memRule()}`;
+function situation() {
+  const n = P.tracks.filter(k => k.ok).length, ex = P.mode === 'camera' && B.target && B.target.ex;    // OpSense measurements are never passed on
+  const seen = P.mode === 'practice' ? 'no camera, so you cannot see the person' : n === 0 ? 'nobody in view' : n === 1 ? 'one person in view' : n + ' people in view';
+  return `(Now: ${new Date().toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}. ${seen}.${ex ? ` Their face looks ${exLabel(ex)}${away(ex) ? ', turned away from you' : ', turned to you'}.` : ''} Your happiness: ${pct(M.happy)}.)`;
+}
+
+/* screen */
+function addMsg(who, text) {
+  const p = el('p', { class: 'msg ' + who, dir: 'auto' }); if (who === 'bot') p.appendChild(el('small', null, name));
+  const span = el('span', null, text); p.appendChild(span); chatLog.appendChild(p);
+  while (chatLog.children.length > 60) chatLog.firstChild.remove();
+  chatLog.scrollTop = chatLog.scrollHeight; return span;
+}
+function caption(text, who) { bubble.textContent = text; bubble.dataset.who = who || 'bot'; bubble.hidden = !text; }
+function setLive(state) {
+  LV.state = state; M.thinking = state === 'thinking'; if (state !== 'speaking') { M.talking = false; M.talkUntil = 0; } shown = '';
+  talkBtn.textContent = LV.on ? 'End talk' : `Talk with ${name}`; talkBtn.setAttribute('aria-pressed', String(LV.on));
+  $('sayForm').hidden = !LV.on;
+  micBtn.hidden = !LV.on || (!LV.mic && state !== 'thinking' && state !== 'speaking');
+  micBtn.textContent = state === 'thinking' || state === 'speaking' ? 'Interrupt' : state === 'listening' ? 'Listening' : 'Speak';
+  micBtn.setAttribute('aria-pressed', String(state === 'listening'));
+}
+function drawMemory() {
+  const ul = $('memList'); ul.textContent = '';
+  if (!memory.length) ul.appendChild(el('li', null, 'Nothing yet.'));
+  memory.forEach((m, i) => { const li = el('li', { dir: 'auto' }), x = el('button', { type: 'button', class: 'opt x', 'aria-label': 'Forget: ' + m }, 'Forget');
+    x.onclick = () => { memory.splice(i, 1); saveMemory(); }; li.append(el('span', null, m), x); ul.appendChild(li); });
+}
+function saveMemory() { store.set(MEM_KEY, JSON.stringify(memory)); drawMemory(); }
+
+/* which brain is available here */
+function connectBrain() {
+  if (LV.ready) return LV.ready;
+  return (LV.ready = (async () => {
+    if (window.claude && typeof window.claude.use === 'function') {
+      const use = n => Promise.resolve(window.claude.use(n)).catch(() => null);
+      const [s, t, d] = await Promise.all([use('sample'), use('tts'), use('dictation')]);
+      LV.sample = s; LV.tts = t; LV.dict = d;
+      if (s) { LV.brain = 'claude'; } else LV.brainNote = 'Claude is not available in this view, so talking is off.';
+      if (t) t.onState(({ state }) => { M.talking = state === 'speaking'; });
+      if (d) wireDictation(d);
+    } else if (/^https?:$/.test(location.protocol)) {
+      try { const r = await fetch('api/brain', { cache: 'no-store' }), j = r.ok ? await r.json() : null; if (j && j.ready) LV.brain = 'site'; else throw 0; }
+      catch (err) { LV.brainNote = 'The brain is not set up on this site yet. In Vercel, add ANTHROPIC_API_KEY and OLLO_PASSCODE under Settings, Environment Variables, then redeploy.'; }
+    } else LV.brainNote = 'Talking needs the page to be open in Claude or on its own website.';
+    $('talkNote').textContent = LV.brain ? 'Your words go to Claude to be answered. Your browser turns speech into text, which can use its maker\'s online service. Video never leaves this device; only a word such as "smiling" is passed on.' : LV.brainNote;
+    if (!LV.brain) LV.ready = null;
+    return LV.brain;
+  })());
+}
+
+/* asking Claude: onText always gets the whole answer so far */
+async function ask(messages, system, onText, signal) {
+  if (LV.brain === 'claude') {
+    const last = messages[messages.length - 1];
+    const r = await LV.sample(messages.slice(0, -1).concat([{ role: 'user', content: `${system}\n\n---\n${last.content}` }]),
+      { cache: false, modelTier: 'default', signal, onText: ({ text }) => onText(text || '') });
+    return r.text || '';
+  }
+  const r = await fetch('api/brain', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-ollo-passcode': encodeURIComponent(passcode) }, body: JSON.stringify({ system, messages }) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error('brain'), { code: j.code || 'upstream' }); }
+  const rd = r.body.getReader(), dec = new TextDecoder(); let all = '';
+  for (;;) { const { value, done } = await rd.read(); if (done) break; all += dec.decode(value, { stream: true }); onText(all); }
+  return all;
+}
+
+/* body tags */
+function doTag(raw) {
+  const m = /^remember\s*:\s*(.+)$/i.exec(raw), t = raw.trim().toLowerCase(), now = secs();
+  if (m) { const f = m[1].replace(/[\[\]<>]/g, '').trim().slice(0, 120); if (f && pick('memoryOn') === 'On' && !memory.includes(f)) { memory.push(f); memory = memory.slice(-20); saveMemory(); note(`Made a note: ${f}`); } return; }
+  if (t in FEEL) { M.emote = t; M.emoteUntil = now + 3; nudge(FEEL[t], `Talking with you: felt "${t}"`); }
+  else if (t in ACTS) { if (t === 'wave') { if (G.arms) { wave.t0 = now; wave.side = 1; } } else { M.act = t; M.actT0 = now; M.actUntil = now + ACTS[t]; } }
+}
+function bodyAct(T, now) {                       // movements Claude asked for, added on top of everything else
+  if (!M.act || now > M.actUntil) return;
+  const p = (now - M.actT0) / (M.actUntil - M.actT0), e = Math.sin(Math.PI * p);
+  switch (M.act) {
+    case 'nod': T.headPitch += 0.3 * e * Math.sin(p * TAU * 2); break;
+    case 'shake head': T.headYaw += 0.4 * e * Math.sin(p * TAU * 2); break;
+    case 'look left': T.gazeYaw = -0.7; T.headYaw = -0.4; break;
+    case 'look right': T.gazeYaw = 0.7; T.headYaw = 0.4; break;
+    case 'look up': T.gazePitch = 0.5; T.headPitch = 0.25; break;
+    case 'look down': T.gazePitch = -0.5; T.headPitch = -0.25; break;
+    case 'tilt head': T.headRoll += 0.28 * e; break;
+    case 'bounce': T.hop = Math.max(T.hop, 0.09); break;
+  }
+}
+
+/* speaking: sentences queue up behind each other */
+function voiceFor(lang) {
+  const all = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().replace('_', '-').startsWith(lang) || (lang === 'he' && /^iw/i.test(v.lang))) : [];
+  return all.length ? all[{ Buttery: 0, Airy: 1, Glassy: 2, Rounded: 3 }[pick('speakVoice')] % all.length] : null;
+}
+const keepAlive = new Set();
+function sayPart(text, turn) {
+  text = text.trim(); if (!text || turn !== LV.turn) return;
+  if (LV.state !== 'speaking') setLive('speaking');
+  LV.pending++;
+  let over = false; const wait = Math.min(14, 0.5 + text.length * 0.075) * 1000;
+  const fin = () => { if (over) return; over = true; if (turn !== LV.turn) return; LV.pending--; endTurn(turn); };
+  const silent = () => { M.talkUntil = Math.max(M.talkUntil, secs()) + wait / 1000; setTimeout(fin, (M.talkUntil - secs()) * 1000); };
+  if (!K.speak) return silent();
+  if (LV.brain === 'claude') {
+    if (!LV.tts) return silent();
+    LV.tts.add([{ text, voice: K.speakVoice, rate: K.speakRate }]).then(fin, err => { if (err && err.code === 'not_granted') LV.tts = null; if (turn === LV.turn && !over) silent(); });
+    return;
+  }
+  if (!window.speechSynthesis) return silent();
+  const u = new SpeechSynthesisUtterance(text), he = /[\u0590-\u05ff]/.test(text), v = voiceFor(he ? 'he' : 'en');
+  if (v) u.voice = v; u.lang = v ? v.lang : he ? 'he-IL' : 'en-US'; u.rate = K.speakRate; u.pitch = clamp(0.6 + 1.1 * val('pitch'), 0.5, 1.8);
+  keepAlive.add(u); let guard = 0;
+  const out = () => { clearTimeout(guard); keepAlive.delete(u); if (turn === LV.turn) M.talking = keepAlive.size > 0; fin(); };
+  u.onstart = () => { if (turn === LV.turn) M.talking = true; guard = setTimeout(out, wait * 2 + 3000); };   // some browsers forget to say when they finish
+  u.onend = u.onerror = out; speechSynthesis.speak(u);
+  if (keepAlive.size === 1) setTimeout(() => { if (keepAlive.has(u) && !guard) { speechSynthesis.cancel(); out(); } }, 5000);
+}
+function hush() { keepAlive.clear(); M.talking = false; M.talkUntil = 0; try { if (LV.tts) LV.tts.stop(); } catch (err) {} try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (err) {} }
+function endTurn(turn) { if (turn === LV.turn && LV.done && LV.pending <= 0 && LV.on) listen(); }
+
+/* one turn: words (or an event) in, spoken answer out */
+async function reply(text, isEvent) {
+  text = String(text || '').trim(); if (!text || !LV.on) return;
+  stopEars(); hush(); if (LV.ctl) LV.ctl.abort();
+  const turn = ++LV.turn, ctl = (LV.ctl = new AbortController()); LV.pending = 0; LV.done = false;
+  if (!isEvent) { addMsg('me', text); LV.nudges = 0; caption(text, 'me'); }
+  setLive('thinking'); M.attendUntil = secs() + 30;
+  const content = isEvent ? `(${text})` : text, msgs = LV.hist.slice(-16);
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  msgs.push({ role: 'user', content: `${situation()}\n${content}` });
+  let pos = 0, words = '', part = '', span = null;
+  const digest = (raw, last) => {
+    while (pos < raw.length) {
+      if (raw[pos] === '[') { const j = raw.indexOf(']', pos); if (j < 0) { if (last || raw.length - pos > 200) pos = raw.length; break; } doTag(raw.slice(pos + 1, j)); pos = j + 1; continue; }
+      const j = raw.indexOf('[', pos), chunk = raw.slice(pos, j < 0 ? raw.length : j); pos += chunk.length;
+      const clean = chunk.replace(/[*_#`]/g, ''); words += clean; part += clean;
+    }
+    words = words.replace(/\s+/g, ' ');
+    if (words.trim()) { if (!span) span = addMsg('bot', ''); span.textContent = words.trim(); caption(words.trim()); chatLog.scrollTop = chatLog.scrollHeight; }
+    let m; while ((m = /^([\s\S]*?[.!?…]+["'”’)]*)\s+(?=\S)/.exec(part)) && m[1].trim().length > 1) { sayPart(m[1], turn); part = part.slice(m[0].length); }
+    if (last && part.trim()) { sayPart(part, turn); part = ''; }
+  };
+  try {
+    const full = await ask(msgs, systemText(), raw => { if (turn === LV.turn) digest(raw, false); }, ctl.signal);
+    if (turn !== LV.turn) return;
+    digest(full, true); LV.done = true; LV.fails = 0;
+    LV.hist.push({ role: 'user', content }, { role: 'assistant', content: full.replace(/\[remember:[^\]]*\]/gi, '').trim() || '[calm] Hm.' }); LV.hist = LV.hist.slice(-24);
+    LV.quietAt = secs(); endTurn(turn);
+  } catch (err) {
+    if (turn !== LV.turn) return;
+    const code = err && err.code; caption(''); hush();
+    if (code === 'passcode') { passcode = ''; try { sessionStorage.removeItem(PASS_KEY); } catch (e) {} endLive(); $('passForm').hidden = false; tell('That passcode was not accepted. Type it again.'); return; }
+    tell(code === 'not_granted' ? 'Using Claude was not allowed for this page. Press Talk to be asked again.' : code === 'rate_limited' ? 'Too many messages in a short time. Wait a minute, then talk again.'
+      : code === 'bad_key' ? 'The Claude key on this site was refused. Check ANTHROPIC_API_KEY in Vercel.' : code === 'not_set_up' ? 'The brain is not set up on this site yet.' : 'The brain did not answer. Check the connection and try again.');
+    M.emote = 'worried'; M.emoteUntil = secs() + 2.5;
+    if (isEvent || code) endLive(); else { LV.done = true; LV.pending = 0; listen(); }
+  }
+}
+
+/* listening */
+function speechLang() { const l = pick('lang'); return l === 'Hebrew' ? 'he-IL' : l === 'English' ? 'en-US' : navigator.language || 'en-US'; }
+function stopEars() { clearTimeout(LV.silence); const r = LV.rec; LV.rec = null; if (r) { try { r.abort(); } catch (err) {} } if (LV.dictOn) { LV.dictDrop = true; try { Promise.resolve(LV.dict.stop()).catch(() => {}); } catch (err) {} } LV.heard = LV.interim = ''; }
+function heardSome() {
+  const t = (LV.heard + ' ' + LV.interim).trim(); if (!t) return;
+  LV.hearing = secs(); LV.quietAt = secs(); caption(t, 'me'); clearTimeout(LV.silence);
+  LV.silence = setTimeout(() => { const w = (LV.heard + ' ' + LV.interim).trim(); if (w && LV.state === 'listening') reply(w); }, LV.interim ? 1500 : 900);   // a pause means your turn is over
+}
+function noMic(msg) { LV.mic = LV.dict ? 'dictation' : ''; setLive('ready'); tell(LV.mic ? 'Press Speak each time you want to talk.' : msg); }
+function listen(click) {
+  if (!LV.on) return; stopEars(); LV.quietAt = secs();
+  if (LV.mic === 'speech') {
+    const r = new SR(); LV.rec = r; r.lang = speechLang(); r.interimResults = true; r.continuous = !phone; r.maxAlternatives = 1;
+    r.onresult = e => { if (LV.rec !== r) return; let f = '', p = ''; for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) f += t + ' '; else p += t; } LV.heard = f.trim(); LV.interim = p.trim(); LV.fails = 0; heardSome(); };
+    r.onerror = e => { if (LV.rec !== r) return;
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { LV.rec = null; noMic('The microphone is not available here. You can type to talk instead.'); }
+      else if (e.error === 'audio-capture') { LV.rec = null; noMic('No microphone was found. You can type instead.'); }
+      else if (e.error === 'language-not-supported') { LV.rec = null; noMic('This browser cannot listen in that language. Pick another in the Talk tab, or type.'); }
+      else if (e.error === 'network') LV.fails += 2; };
+    r.onend = () => { if (LV.rec !== r) return; LV.rec = null; if (!LV.on || LV.state !== 'listening') return;
+      const w = (LV.heard + ' ' + LV.interim).trim(); if (w) { reply(w); return; }
+      if (LV.fails >= 6) { noMic('Speech recognition is not answering. You can type instead.'); return; }
+      setTimeout(() => { if (LV.on && LV.state === 'listening' && !LV.rec) listen(); }, 250 + LV.fails * 500); };
+    try { r.start(); setLive('listening'); } catch (err) { LV.rec = null; noMic('Listening could not start. You can type instead.'); }
+  } else if (LV.mic === 'dictation') {
+    LV.dictDrop = false; LV.dictBase = '';
+    Promise.resolve(LV.dict.start()).catch(err => { if (!LV.on) return; if (err && err.code === 'not_granted') { LV.mic = ''; tell('The microphone was not allowed. You can type instead.'); } else if (click) tell('Listening could not start. Press Speak to try again, or type.'); if (LV.state === 'listening') setLive('ready'); });
+    setLive('listening');
+  } else setLive('ready');
+}
+function wireDictation(d) {
+  d.onPartial(({ text }) => { if (LV.state !== 'listening') return; LV.heard = LV.dictBase; LV.interim = text; heardSome(); });
+  d.onFinal(({ text }) => { if (LV.state !== 'listening') return; LV.dictBase = (LV.dictBase + ' ' + text).trim(); LV.heard = LV.dictBase; LV.interim = ''; heardSome(); });
+  d.onState(({ state }) => { LV.dictOn = state === 'listening'; if (!LV.dictOn && LV.on && LV.state === 'listening' && LV.mic === 'dictation' && !LV.dictDrop) { const w = (LV.heard + ' ' + LV.interim).trim(); if (w) reply(w); else setLive('ready'); } });
+}
+
+/* starting, ending, and speaking up on its own */
+async function startLive() {
+  sound.ready(); notice.hidden = true;
+  try { if (window.speechSynthesis && !window.claude) speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (err) {}   // phones only allow speech that starts from a tap
+  talkBtn.disabled = liveBtn.disabled = true;
+  try {
+    if (!(await connectBrain())) { tell(LV.brainNote); return; }
+    if (LV.brain === 'site' && !passcode) { $('passForm').hidden = false; $('passInput').focus(); return; }
+    if (P.mode === 'off') await useCamera();
+    if (!K.speak && !LV.on) note('Speaking aloud is off: answers show as text only.');
+    LV.mic = SR ? 'speech' : LV.dict ? 'dictation' : ''; LV.on = true; LV.nudges = 0; LV.greeted = false; LV.fails = 0; LV.startAt = secs();
+    if (!LV.mic) tell('This browser cannot listen, so type to talk. Chrome, Edge and Safari can listen.');
+    listen(true);
+  } finally { talkBtn.disabled = liveBtn.disabled = false; }
+}
+function endLive() { LV.on = false; LV.turn++; if (LV.ctl) LV.ctl.abort(); stopEars(); hush(); caption(''); setLive('off'); }
+function liveTick(now) {
+  if (!LV.on) return;
+  const someone = P.mode !== 'camera' && P.mode !== 'opsense' ? true : B.state === 'focused';
+  if (someone) { if (LV.goneAt && now - LV.goneAt > 12) LV.back = true; LV.goneAt = 0; } else if (!LV.goneAt) LV.goneAt = now;
+  if ((LV.state !== 'listening' && LV.state !== 'ready') || LV.heard || LV.interim || sayInput.value || document.hidden || now < (LV.eventAt || 0)) return;
+  const go = t => { LV.eventAt = now + 4; reply(t, true); };
+  if (!LV.greeted && ((someone && now - LV.startAt > 0.8) || now - LV.startAt > 6)) { LV.greeted = true; LV.back = false; go(someone ? 'The conversation just started. Greet the person in one short sentence.' : 'The conversation just started but you see nobody yet. Say something short to find out who is there.'); return; }
+  if (!LV.greeted) return;
+  if (LV.back) { LV.back = false; if (val('initiative') > 0.04) go('Someone came into view after nobody was there for a while. It may be a different person. Say hello briefly.'); return; }
+  if (someone && val('initiative') > 0.04 && LV.nudges < 2 && now - LV.quietAt > lerp(75, 12, val('initiative'))) { LV.nudges++; go(LV.nudges === 1 ? 'It has been quiet for a while. Say one short thing: a thought, a question, or a follow-up.' : 'Still quiet. Say one very short line that lets the person be; you will then stay silent until they speak.'); }
+}
+const liveBtn = $('liveBtn');
+talkBtn.onclick = () => (LV.on ? endLive() : startLive()); liveBtn.onclick = startLive;
+micBtn.onclick = () => { if (LV.state === 'thinking' || LV.state === 'speaking') { LV.turn++; if (LV.ctl) LV.ctl.abort(); hush(); LV.done = true; LV.pending = 0; listen(true); } else if (LV.state === 'listening') { stopEars(); setLive('ready'); } else listen(true); };
+$('sayForm').onsubmit = e => { e.preventDefault(); const t = sayInput.value; sayInput.value = ''; sayInput.blur(); reply(t); };
+$('passForm').onsubmit = e => { e.preventDefault(); passcode = $('passInput').value.trim(); $('passInput').value = ''; if (!passcode) return; try { sessionStorage.setItem(PASS_KEY, passcode); } catch (err) {} $('passForm').hidden = true; startLive(); };
+$('forgetBtn').onclick = () => { memory = []; saveMemory(); LV.hist = []; chatLog.textContent = ''; };
+document.addEventListener('visibilitychange', () => { if (!LV.on) return; if (document.hidden) { if (LV.state === 'listening') { stopEars(); setLive('ready'); LV.paused = true; } } else if (LV.paused) { LV.paused = false; if (LV.state === 'ready') listen(); } });
+
 /* ---------- the loop ---------- */
 let last = performance.now(), tintShown = '', chatNext = 0;
 function frame(ms) {
@@ -1582,10 +1901,11 @@ function frame(ms) {
   pitch0 = Math.atan2(view.ty - G.headY, view.d);     // looking "at you" means looking at the virtual camera
   if (P.mode === 'camera') pump(ms, now);
   else if (P.mode === 'opsense') { ingest(osDets(now), now); osTick(now); }
-  else if (P.mode === 'practice') { ingest(fingerDets().concat(demoDets(now)), now); drawMarks(); }
+  liveTick(now);
+  if (P.mode === 'practice') { ingest(fingerDets().concat(demoDets(now)), now); drawMarks(); }
   think(dt, now); animate(dt, now);
   renderer.render(scene, camera);
-  if (sound.on && K.chatty > 0.04 && now > chatNext && !M.talking && !M.thinking && now > M.talkUntil && (B.state === 'searching' || B.state === 'focused')) { if (chatNext) sound.chat(); chatNext = now + rand(4, 10) / (0.25 + K.chatty * 1.5); }
+  if (sound.on && !LV.on && K.chatty > 0.04 && now > chatNext && !M.talking && !M.thinking && now > M.talkUntil && (B.state === 'searching' || B.state === 'focused')) { if (chatNext) sound.chat(); chatNext = now + rand(4, 10) / (0.25 + K.chatty * 1.5); }
   const tint = `rgb(${look.col.map(v => Math.round(v)).join(',')})`;
   if (tint !== tintShown) { tintShown = tint; document.documentElement.style.setProperty('--state', tint); }
   hud(); liveView(now);
@@ -1596,10 +1916,10 @@ function start(data) {
   if (started) return; started = true;
   buildControls();
   if (!(load(data && data.code) || load(store.get(KEY)))) sync();
-  showTab('start');
+  showTab('start'); drawMemory(); setLive('off'); connectBrain();
   requestAnimationFrame(frame);
 }
-window.companion = { brain: B, senses: P, fingers, code: encode, load, decode, mood: M, rules, opsense: OS };
+window.companion = { brain: B, senses: P, fingers, code: encode, load, decode, mood: M, rules, opsense: OS, live: LV };
 const hot = window.claude && window.claude.hot;
 try { if (hot && hot.snapshot) hot.snapshot(() => ({ code: encode() })); } catch (err) {}
 if (hot && hot.ready) { try { hot.ready(start); } catch (err) {} setTimeout(() => start({}), 1500); } else start((hot && hot.data) || {});

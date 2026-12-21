@@ -27,7 +27,21 @@ Five body styles change the whole shape: **Classic** (round), **Tactical** (face
 With the camera on, Ollo reads the face it is focused on: smile, open mouth, raised eyebrows, frown, blinks, head tilt and whether you are looking at it. Two personality sliders set how it responds: **Copies your expressions** (it smiles back, widens its eyes, tilts its head, blinks back) and **Catches your mood** (your smile raises its happiness, a frown lowers it). When you look away, it looks where you look.
 
 
-Video is processed in the browser. Nothing is recorded or sent anywhere.
+### Talk live
+
+**Talk live with Ollo** starts a hands-free conversation: Ollo listens, a short pause ends your turn, Claude answers, and Ollo says it aloud while its face and body follow (feelings, nods, waves). It greets you, can speak up after a silence, and can keep short notes between visits (Talk tab, with a Forget button).
+
+To give Ollo its brain on this site, add these in Vercel under **Settings > Environment Variables**, then redeploy:
+
+| Name | Value |
+|---|---|
+| `ANTHROPIC_API_KEY` | A key from the Claude Console. It stays on the server (`api/brain.mjs`). |
+| `OLLO_PASSCODE` | A long passphrase you choose. Visitors type it once per tab. Required, so strangers cannot spend your credit. |
+| `OLLO_MODEL` | Optional. Default `claude-haiku-5-5`, the fastest; `claude-sonnet-5-6` is smarter and costs more. |
+
+Set a monthly spend limit in the Console as well. Never put the key in this public repo. Listening needs Chrome, Edge or Safari; in other browsers you can type.
+
+**What is sent:** video stays in the browser. Your words, recent conversation, Ollo's notes, and a word about your expression (such as "smiling") go to Claude. The browser's speech recognition may use its maker's online service. Nothing measured by OpSense is sent to Claude.
 
 ### Watch with OpSense
 
